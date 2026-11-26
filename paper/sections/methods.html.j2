@@ -1,0 +1,265 @@
+{# Sections 2-3: data and methods. Numbers come from numbers.json via the N context. #}
+{% set B1 = N.h1.block %}{% set X = N.data_extra %}{% set Q = N.data.qc %}
+<h2>2. Data</h2>
+<h3>2.1 Site, period and variables</h3>
+<p>We use hourly records for Hanoi, Vietnam (local time UTC+7, no daylight saving) from {{ N.data.first[:10] }} to
+{{ N.data.last[:10] }}. They were downloaded on 8 May 2026 as four yearly CSV files from the public Kaggle dataset
+<i>AQI in Hanoi 2022-2025</i> (Version 1, released 31 July 2025, MIT licence) {{ cite('data') }}. The dataset does not
+document how the underlying values were produced; Section 2.2 shows that they behave like city-level composites of a
+changing set of sources, partly interpolated in time, rather than readings of a single monitor. Each record contains
+the concentrations of PM<sub>2.5</sub>, PM<sub>10</sub>, CO, NO<sub>2</sub>, O<sub>3</sub> and SO<sub>2</sub>, an
+air-quality index, and the meteorological variables temperature, relative humidity, wind speed, surface pressure, cloud
+cover, precipitation and UV index. The target is the PM<sub>2.5</sub> mass concentration (µg m<sup>−3</sup>). The
+air-quality index and the UV index are not used as predictors: the former is computed from the pollutant concentrations
+themselves, and the latter is largely redundant with the calendar and cloud variables.</p>
+<p>Fig. {{ fig("data") }} summarises the series. PM<sub>2.5</sub> is strongly persistent (lag-1 h autocorrelation
+{{ N.data.pm25_lag1_autocorr|f(2) }}, lag-24 h {{ N.data.pm25_lag24_autocorr|f(2) }}) and seasonal: concentrations
+are highest from November to April and lowest from May to September. The most polluted month of the record is November
+2023 (mean {{ X.monthly_mean_pm25["2023-11"]|f(0) }} µg m<sup>−3</sup>), followed by January 2025
+({{ X.monthly_mean_pm25["2025-01"]|f(0) }} µg m<sup>−3</sup>).</p>
+<figure>
+  <img src="figures/fig1_data.png" alt="PM2.5 series, monthly distribution and diurnal cycle">
+  <figcaption><b>Fig. {{ fig("data") }}.</b> Hourly PM<sub>2.5</sub> in Hanoi (after quality control). (a) Hourly values
+  and daily means with the chronological training, validation and test blocks. (b) Monthly distribution (boxes:
+  interquartile range; whiskers: 1.5×IQR; outliers hidden). (c) Mean diurnal cycle with interquartile band.</figcaption>
+</figure>
+
+<h3>2.2 Quality control</h3>
+<p><b>Structure of the records.</b> The four files use inconsistent header capitalisation (e.g.
+<span class="mono">Country Code</span> versus <span class="mono">Country code</span>), which we harmonise. Five
+timestamps, all at 00:00 local time on the first day of a month, occur twice, and no pair is identical: meteorology
+agrees in all five, four pairs differ in one or more gaseous pollutants by up to a factor of four, and the pair of
+1 December 2024 differs in PM<sub>2.5</sub> (66.67 versus 72.33 µg m<sup>−3</sup>). Duplicated hours are averaged. The
+records are placed on a complete hourly grid of {{ "{:,}".format(N.data.hours) }} hours; missing hours are kept as gaps
+rather than interpolated, so that every lag feature refers to the correct clock time.</p>
+<p>The values show that the series is not the output of a single monitor. Most PM<sub>2.5</sub> values are integers.
+In 2022 the only non-integer values are thirds produced by the temporal interpolation described next, while from
+February to September 2024 (except August) fractions with denominators up to 12 dominate, as expected for an average
+over a varying number of sources (the share of integer values falls from {{ X.pm25_integer_share_by_month["2024-01"]|pct }} in January
+to {{ X.pm25_integer_share_by_month["2024-02"]|pct }} in February 2024 and returns to
+{{ X.pm25_integer_share_by_month["2024-10"]|pct }} in October). In part of the record, the hours between the 00, 03,
+06, … UTC grid points lie exactly on the straight line between the neighbouring grid values; they were interpolated
+after the fact and therefore depend on the next grid value. In the test block this holds for
+{{ X.interp_share_test.PM25|pct }} of the non-grid PM<sub>2.5</sub> values, and the covariates share the same structure
+(temperature {{ X.interp_share_test.Temperature|pct }}, relative humidity {{ X.interp_share_test["Relative Humidity"]|pct }},
+wind speed {{ X.interp_share_test["Wind Speed"]|pct }}, cloud cover {{ X.interp_share_test.Clouds|pct }}; non-flat
+segments, tolerance 0.02). PM<sub>10</sub> is not an independent measurement for much
+of the record. It equals PM<sub>2.5</sub>/0.8, rounded to 0.1 µg m<sup>−3</sup> and almost always computed from an
+integer PM<sub>2.5</sub>, in {{ X.pm10_derived_by_year["2022"]|pct }}, {{ X.pm10_derived_by_year["2023"]|pct }},
+{{ X.pm10_derived_by_year["2024"]|pct }} and {{ X.pm10_derived_by_year["2025"]|pct }} of the hours of 2022–2025, and it
+equals PM<sub>2.5</sub> exactly in a further {{ X.pm10_equal_by_year["2022"]|pct(1) }},
+{{ X.pm10_equal_by_year["2023"]|pct(1) }}, {{ X.pm10_equal_by_year["2024"]|pct(1) }} and
+{{ X.pm10_equal_by_year["2025"]|pct(1) }}. Both patterns indicate that the provider fills PM<sub>10</sub> from
+PM<sub>2.5</sub>, and the share of filled values differs between the training ({{ X.pm10_filled_by_block.train|pct }})
+and test blocks ({{ X.pm10_filled_by_block.test|pct }}).</p>
+<p><b>Quality-control rules.</b> We set the following values to missing before any feature is built, applying the rules
+in this order (each count excludes values removed by an earlier rule): (i) CO exactly equal to 10 µg m<sup>−3</sup>, a
+constant value that appears intermittently from late 2023 and in
+{{ X.co_placeholder_by_month_2025["2025-03"]|pct }}–{{ X.co_placeholder_by_month_2025["2025-02"]|pct }} of the hours of
+January–March 2025 ({{ "{:,}".format(Q["placeholder:CO"]) }} hours in total; {{ N.data.co_placeholder_by_year["2025"]|pct }}
+of the 2025 hours); (ii) PM<sub>10</sub> at a constant value of 1103 µg m<sup>−3</sup> ({{ Q["cap:PM10"] }} hours in
+April 2024, in runs of up to 40 h, all with AQI = 500 while PM<sub>2.5</sub> stayed below 80 µg m<sup>−3</sup>);
+(iii) runs of six or more identical consecutive values of a pollutant, which indicate stale records (CO
+{{ Q["flatline6h:CO"] }}, NO<sub>2</sub> {{ Q["flatline6h:NO2"] }}, O<sub>3</sub> {{ Q["flatline6h:O3"] }},
+SO<sub>2</sub> {{ "{:,}".format(Q["flatline6h:SO2"]) }}, PM<sub>10</sub> {{ Q["flatline6h:PM10"] }} and
+PM<sub>2.5</sub> {{ Q["flatline6h:PM25"] }} hours); and (iv) runs of 24 h or more of identical temperature, humidity
+or pressure ({{ Q["flatline24h:Pressure"] }} pressure hours). After these rules, gaps of up to 3 h in the meteorological
+covariates and PM<sub>10</sub> are filled by carrying the last value forward, which never uses future information, and
+rows that still lack an input are dropped. Short PM<sub>2.5</sub> spikes of one to three hours (up to
+{{ N.data.describe[0]["max"]|f(0) }} µg m<sup>−3</sup>, with hour-to-hour jumps above 300 µg m<sup>−3</sup>) are kept
+in the target, because an operational forecast has to face them, but we report results with and without them
+(Section 4.5).</p>
+<p><b>Gaseous co-pollutants.</b> The CO, SO<sub>2</sub>, NO<sub>2</sub> and O<sub>3</sub> series contain level shifts
+that line up with calendar months (Fig. {{ fig("qc") }}). For example, the monthly median of CO rises tenfold from
+January to February 2024, and SO<sub>2</sub> falls by an order of magnitude in the same month. Such steps reflect
+changes in instruments, contributing sources or processing, not the atmosphere. The same months mark the change in the
+PM<sub>2.5</sub> composite described above, which covers the end of the training block and about half of the
+validation block. More than a third ({{ X.co_placeholder_by_block.test|pct }}) of the test hours carry the CO
+placeholder, against {{ X.co_placeholder_by_block.train|pct(1) }} of the training hours. Because of these documented
+problems the main analysis uses the meteorological covariates and PM<sub>10</sub> only, and a sensitivity run adds
+the four gases, with their QC-flagged values carried forward from the last valid observation. PM<sub>10</sub> is kept
+although it is largely derived from PM<sub>2.5</sub>, because it is part of the earlier draft's feature set and is needed
+to reproduce its nowcast setting; the tree ensembles rely on it heavily (it has the second-largest importance in the
+random forest), and we did not run the main analysis without it. The decision to exclude the gases was made after the
+audit of the earlier draft, whose ablations had used its test period.</p>
+<figure>
+  <img src="figures/fig8_qc.png" alt="Monthly medians of co-pollutants">
+  <figcaption><b>Fig. {{ fig("qc") }}.</b> Monthly medians of the raw co-pollutant series (log scale) with the training,
+  validation and test periods shaded. The step changes in CO and SO<sub>2</sub> in February 2024 and the constant CO
+  value in early 2025 are provider artefacts.</figcaption>
+</figure>
+
+<h2>3. Methods</h2>
+<h3>3.1 Forecasting task and information sets</h3>
+<p>Let <i>y<sub>t</sub></i> denote PM<sub>2.5</sub> at hour <i>t</i>. A forecast for horizon <i>h</i> is issued at
+the origin <i>o</i> = <i>t</i> − <i>h</i>. In the <b>forecast setting</b>, which is used for all main results, every
+predictor is time-stamped at or before hour <i>o</i>, plus calendar variables of the target hour, which are known in
+advance. We consider <i>h</i> ∈ {1, 6, 24} h and fit one direct model per horizon. Because the provider interpolated
+part of the series between 3-hourly grid points after the fact (Section 2.2), a value time-stamped at a non-grid origin
+can depend on a later grid value. We therefore also score every forecast on the subset of origins that lie on the
+grid, where this cannot happen.</p>
+<p>The earlier draft of this study used the meteorological and pollutant covariates of the target hour <i>t</i>
+itself. We keep this <b>nowcast setting</b> (<i>h</i> = 1 only) as a diagnostic. It does not describe a usable
+forecast: at time <i>o</i> the covariates of hour <i>t</i> are not yet observed. In addition, PM<sub>10</sub>
+physically contains PM<sub>2.5</sub> (Pearson correlation {{ X.corr_pm25_pm10_qc|f(2) }} after quality control), and in
+{{ X.nowcast_revealing_share_test|pct }} of the test hours ({{ "{:,}".format(X.nowcast_revealing_n_test) }} of
+{{ "{:,}".format(B1.n_test) }}) the PM<sub>10</sub> value is PM<sub>2.5</sub> itself or PM<sub>2.5</sub>/0.8, so in the
+nowcast setting it reveals the target. Comparing the two settings measures how much
+contemporaneous covariates inflate apparent skill.</p>
+
+<h3>3.2 Predictors</h3>
+<p>All tabular models receive the same {{ FEATURES|length }} predictors in the main analysis: (i) the seven covariates
+temperature, relative humidity, wind speed, pressure, cloud cover, precipitation and PM<sub>10</sub>, taken at the
+origin; (ii) PM<sub>2.5</sub> at <i>o</i>, <i>o</i>−1, <i>o</i>−2, <i>o</i>−5, <i>o</i>−11 and <i>o</i>−23; (iii) the
+mean of the last 6 h and 24 h and the standard deviation of the last 6 h of PM<sub>2.5</sub> ending at <i>o</i>; and
+(iv) sine and cosine encodings of hour of day, day of week and month of the target hour. The sensitivity run adds CO,
+NO<sub>2</sub>, O<sub>3</sub> and SO<sub>2</sub> at the origin ({{ FEATURES|length + 4 }} predictors); with these gases
+and <i>h</i> = 1, this is the feature set of the earlier draft, except that every covariate is lagged by one hour. The
+LSTM instead receives the raw hourly sequence of PM<sub>2.5</sub>, the covariates and the six calendar encodings for
+the 24 h ending at <i>o</i>. A row is used only if all inputs of all models are available, so every model is scored on
+exactly the same hours. A perturbation test in the code base (<span class="mono">tests/test_core.py</span>) checks that
+changing any observation after the origin leaves every feature of that row unchanged.</p>
+
+<h3>3.3 Data partitioning and preprocessing</h3>
+<p>The data are split chronologically by target time into a training block ({{ B1.train_start[:10] }} to
+{{ N.split_bounds[0][:10] }}, {{ "{:,}".format(B1.n_train) }} hours at <i>h</i> = 1), a validation block (to
+{{ N.split_bounds[1][:10] }}, {{ "{:,}".format(B1.n_val) }} h) and a test block ({{ B1.test_start[:10] }} to
+{{ B1.test_end[:10] }}, {{ "{:,}".format(B1.n_test) }} h). The cut points are fixed in calendar time and shared by all
+horizons. The test block covers the second half of the 2024/25 pollution season (late December to April) and the
+transition to the clean season (May and June). Every model is fitted on the training block only and is not refitted
+on training plus validation data; the validation block is used for hyperparameter selection and early stopping.
+Predictors and target are standardised with training-block statistics, and the standardised inputs are clipped to
+their training-block range for all models. Clipping is a safeguard against covariate shift. In the main analysis it
+changes only {{ X.test_rows_outside_train_range|pct(2) }} of the tabular test rows and
+{{ X.test_sequences_outside_train_range|pct(1) }} of the LSTM input sequences; it matters in the gas sensitivity run,
+where SO<sub>2</sub> exceeds its training maximum in {{ X.so2_test_hours_above_train_max }} test hours (Section 4.5). A
+run without clipping was made only for that sensitivity set, not for the main predictor set, and the [1, 2] input map of
+EML-pos (Section 3.5) clips by construction.</p>
+<p><b>Departures from a single, pre-specified evaluation.</b> The protocol was not fixed in advance in every respect,
+and we report where the test block influenced it. (i) Input clipping was introduced after a pilot run on the test
+block in which an unclipped EML-hybrid diverged. (ii) In a first complete run the snapped EML-pure trees were
+produced by temperature annealing alone; this collapsed most 1-h trees to a constant (Section 3.5). We then added a
+straight-through phase and the EML-pos variant and re-evaluated these models on the same test block; the soft EML-pure
+forecasts are unchanged. (iii) After an internal review of the results we added two control models (Section 3.4), the
+grid-origin evaluation and a focused comparison of the EML variants with ridge (Section 3.6); that review had already
+seen the test-block comparison of EML-hybrid with ridge. All other models were evaluated once, and all
+runs, including the superseded ones, are stored with the code.</p>
+<p>For robustness, we also run an expanding-window evaluation at <i>h</i> = 1: the usable hours are cut into six
+equal consecutive chunks, and fold <i>k</i> = 1…5 trains on chunks 1…<i>k</i> (the last 15% of which serve as
+validation for hyperparameter selection, repeated in every fold) and tests on chunk <i>k</i>+1. Scalers are refitted
+within each fold. The last two folds overlap the main validation and test blocks, so this evaluation is not
+independent of the main comparison; it uses one seed per fold and no per-fold tests, so we treat it as descriptive.</p>
+
+<h3>3.4 Reference and benchmark models</h3>
+<p><b>Naive references.</b> <i>Persistence</i> predicts <i>ŷ<sub>t</sub></i> = <i>y<sub>o</sub></i>; the
+<i>seasonal naive</i> forecast predicts <i>y</i><sub><i>t</i>−24</sub> (identical to persistence at <i>h</i> = 24).
+Persistence is the natural yardstick for hourly pollution forecasts and is used for the skill score below.</p>
+<p><b>Linear models.</b> Ordinary least squares (OLS; "Linear" in the tables) and ridge regression {{ cite('hoerl') }}, with the ridge penalty
+chosen on the validation block from 15 log-spaced values in [10<sup>−3</sup>, 10<sup>4</sup>].</p>
+<p><b>Tree ensembles.</b> Random forest {{ cite('breiman') }} with 300 trees, minimum leaf size 5 and max-features ∈
+{0.33, 1.0}; XGBoost {{ cite('xgb') }} with maximum depth ∈ {4, 6, 8}; and LightGBM {{ cite('lgbm') }} with 15, 31 or 63
+leaves. Both boosting libraries use learning rate 0.03, row and column subsampling of 0.8, and up to 3,000 rounds with
+early stopping after 100 rounds without validation improvement. The configuration with the lowest validation RMSE is
+kept.</p>
+<p><b>Neural networks.</b> A multilayer perceptron (two hidden layers of 64 ReLU units, dropout 0.1) and a two-layer
+LSTM {{ cite('lstm') }} (64 units, dropout 0.2) over the 24-h input sequence. Both are trained with Adam
+{{ cite('adam') }} (learning rate 10<sup>−3</sup>, weight decay 10<sup>−5</sup>, batch 512, gradient-norm clipping at 1)
+with early stopping on validation MSE (patience 20 and 15 epochs; at most 300 and 150 epochs). Their architecture was
+not tuned.</p>
+<p><b>Controls for the hybrid design.</b> To separate the contribution of the EML operator from that of the training
+procedure and of having any nonlinear branch, we train two controls with exactly the EML training loop of Section 3.5:
+<b>Linear (Adam)</b>, the linear branch of EML-hybrid alone, and <b>MLP-hybrid</b>, which replaces the EML tree by a
+one-hidden-layer tanh MLP of 14 units, so that it has {{ M1["MLP-hybrid"].params|int }} parameters against
+{{ EFF_PARAMS["EML-hybrid"] }} effective parameters for EML-hybrid, blended with the linear branch in the same way.</p>
+
+<h3>3.5 EML trees</h3>
+<p><b>Operator.</b> Odrzywołek {{ cite('odrz') }} showed that the binary operator</p>
+<div class="eq"><div class="body"><math display="block"><mrow><mi>eml</mi><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo><mo>=</mo><mi>exp</mi><mo>&#x2061;</mo><mo>(</mo><mi>x</mi><mo>)</mo><mo>−</mo><mi>ln</mi><mo>&#x2061;</mo><mi>y</mi></mrow></math></div><div class="no">(1)</div></div>
+<p>together with the constant 1 generates the elementary functions of a scientific calculator, e.g.
+exp <i>x</i> = eml(<i>x</i>, 1) and ln <i>x</i> = eml(1, eml(eml(1, <i>x</i>), 1)), provided intermediate values may be
+complex and ln 0 = −∞. Every such expression is a binary tree of identical nodes with grammar S → 1 | <i>x</i> |
+eml(S, S), which makes a full binary tree of fixed depth, evaluated in complex arithmetic as in the original work, a
+complete search space for closed-form expressions up to that size.</p>
+<p><b>Trainable tree.</b> Following the original "master formula", we use a full binary tree of depth <i>D</i>
+(2<sup><i>D</i></sup> − 1 nodes; <i>D</i> = 3 unless stated). Each of the two arguments of node <i>i</i> is a convex
+combination of the constant 1, the <i>d</i> = {{ FEATURES|length }} standardised predictors
+<i>z</i><sub>1</sub>…<i>z<sub>d</sub></i> and, for internal nodes, the output <i>f</i><sub>child</sub> of the
+corresponding child (left child into <i>a</i>, right child into <i>b</i>):</p>
+<div class="eq"><div class="body"><math display="block"><mrow>
+  <msub><mi>a</mi><mi>i</mi></msub><mo>=</mo><msub><mi>w</mi><mrow><mi>i</mi><mo>,</mo><mn>0</mn></mrow></msub>
+  <mo>+</mo><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>d</mi></munderover>
+  <msub><mi>w</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub><msub><mi>z</mi><mi>j</mi></msub>
+  <mo>+</mo><msub><mi>w</mi><mrow><mi>i</mi><mo>,</mo><mi>c</mi></mrow></msub><msub><mi>f</mi><mtext>child</mtext></msub>
+  <mo>,</mo><mspace width="1.2em"/>
+  <msub><mi mathvariant="bold">w</mi><mi>i</mi></msub><mo>=</mo><mi>softmax</mi><mo>(</mo>
+  <msub><mi mathvariant="bold">θ</mi><mi>i</mi></msub><mo>/</mo><mi>τ</mi><mo>)</mo></mrow></math></div><div class="no">(2)</div></div>
+<p>and analogously for <i>b<sub>i</sub></i> with its own logits. Leaves have no child term. The tree output
+<i>T</i>(<b>z</b>) is the root's eml value. Two read-outs are compared (Fig. {{ fig("eml") }}): <b>EML-pure</b>,
+<i>ŷ</i> = <i>s</i>·<i>T</i>(<b>z</b>) + <i>c</i>, and <b>EML-hybrid</b>, which reproduces the earlier draft by blending
+the tree with a linear model, <i>ŷ</i> = α(<i>s</i>·<i>T</i>(<b>z</b>) + <i>c</i>) + (1 − α)(<b>β</b><sup>⊤</sup><b>z</b>
++ β<sub>0</sub>) with α = σ(λ) learned jointly. The depth-3 EML-pure tree has
+{{ 3 * 2 * (FEATURES|length + 2) + 4 * 2 * (FEATURES|length + 1) + 2 }} effective parameters
+({{ M1["EML-pure"].params|int }} including the 8 masked child logits of the leaves); a snapped tree has only the two
+read-out parameters.</p>
+<p><b>Real-domain evaluation.</b> The original work evaluates EML trees in complex128 arithmetic. We evaluate in real
+arithmetic and clamp the arguments,</p>
+<div class="eq"><div class="body"><math display="block"><mrow><msub><mi>eml</mi><mi>ℝ</mi></msub><mo>(</mo><mi>a</mi><mo>,</mo><mi>b</mi><mo>)</mo><mo>=</mo><mi>exp</mi><mo>&#x2061;</mo><mo>(</mo><mi>clip</mi><mo>(</mo><mi>a</mi><mo>,</mo><mo>−</mo><mn>15</mn><mo>,</mo><mn>15</mn><mo>)</mo><mo>)</mo><mo>−</mo><mi>ln</mi><mo>&#x2061;</mo><mo>(</mo><mi>clip</mi><mo>(</mo><mi>b</mi><mo>,</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup><mo>,</mo><msup><mn>10</mn><mn>6</mn></msup><mo>)</mo><mo>)</mo><mo>,</mo></mrow></math></div><div class="no">(3)</div></div>
+<p>and clip the root output to [−50, 50] in standardised units. This keeps training numerically stable and matches
+the earlier draft, but it removes the operator's completeness: the complex intermediates and ln 0 = −∞ that the
+original construction needs are replaced by constants. In the training block {{ X.frac_nonpositive_std_train|pct }} of all standardised predictor values
+are zero or negative, so a leaf argument <i>b</i> is often below 10<sup>−6</sup>; there ln <i>b</i> is replaced by the
+constant ln 10<sup>−6</sup> ≈ −13.8 (the node adds +13.8) and passes no gradient. We therefore add a third variant,
+<b>EML-pos</b>, which is EML-pure fed with the predictors mapped affinely onto [1, 2] using their training range. Every
+convex combination at a leaf then lies in [1, 2], so ln is evaluated on its natural domain at the leaves. A depth-3 tree
+also holds at most seven eml nodes, fewer than the shortest known EML forms of <i>x</i> + <i>y</i> and <i>x</i>·<i>y</i>
+need {{ cite('odrz') }}; our trees are therefore a shallow, real-valued subset of the space the operator spans.</p>
+<p><b>Training, hardening and snapping.</b> Logits are initialised from 𝒩(0, 0.1²) and trained with Adam (learning
+rate 3·10<sup>−3</sup>, batch 512, gradient-norm clipping at 1, learning rate halved after 8 epochs without
+improvement) with early stopping on validation MSE (patience 25, at most 800 epochs). The original work hardens trained
+weights towards 0 or 1 and then clamps them to exact values {{ cite('odrz') }}. We use a related three-step procedure
+for EML-pure and EML-pos, of which step (ii) and the read-out refit are our own; unlike the original, we use a plain
+softmax with temperature annealing and no additional penalties that push the weights towards 0 or 1. (i) A hardening phase of 60 epochs
+anneals the softmax temperature <i>τ</i> geometrically from 1 to 0.02 while training continues. (ii) A straight-through
+phase of up to 40 epochs follows: the forward pass already uses the one-hot weight vectors (the argmax of each softmax),
+gradients flow through the softmax, and the epoch with the lowest validation MSE is kept. (iii) Every weight vector is
+snapped to its one-hot vector, and <i>s</i> and <i>c</i> are refitted by least squares on the training block.
+{%- set tc = total_collapse() %} Without step (ii), annealing alone left near-tied logits whose argmax differs from the
+trained mixture: in our first runs this collapsed {{ tc[0] }} of {{ tc[1] }} snapped trees to the constant
+eml(1, 1) = e, all of them at <i>h</i> = 1 (including all five seeds of the main 1-h block), and none at 6 or 24 h. The
+snapped tree is an exact closed-form expression of the clamped operator in the grammar S → 1 | <i>z<sub>j</sub></i> |
+eml(S, S) and is evaluated as a separate model (<b>EML-pure (snapped)</b>, <b>EML-pos (snapped)</b>). An ablation
+varies the depth of EML-pure and EML-hybrid (<i>D</i> = 2, 3, 4).</p>
+<figure>
+  <img src="figures/fig2_eml.svg" alt="EML tree schematic" style="width:100%">
+  <figcaption><b>Fig. {{ fig("eml") }}.</b> EML tree used in this study. (a) Full binary tree of identical eml nodes.
+  (b) Each node argument is a softmax-weighted mixture of the constant 1, the standardised predictors and (internal
+  nodes) the child output. (c) Pure and hybrid read-outs. (d) Hardening and snapping turn the trained tree into a
+  closed-form expression.</figcaption>
+</figure>
+
+<h3>3.6 Evaluation</h3>
+<p>We report RMSE, MAE, the coefficient of determination <i>R</i><sup>2</sup>, the mean bias and the MSE skill score
+against persistence, SS = 1 − MSE<sub>model</sub>/MSE<sub>persistence</sub>, a relative measure in the spirit of
+scaled errors {{ cite('hyndman') }} (positive values beat persistence). Stochastic models (random forest, boosting, MLP,
+LSTM, controls and EML trees) are trained with five seeds, and we report the mean ± standard deviation across seeds.
+Uncertainty from the finite test period is quantified with 95% percentile intervals from a circular block bootstrap
+{{ cite('politis') }} (2,000 replicates, 48-h blocks), applied to the seed-0 forecasts.</p>
+<p>Pairwise differences in loss are tested with the Diebold–Mariano (DM) test {{ cite('dm') }}, for squared and for
+absolute errors. We use a Bartlett-kernel (Newey–West) long-run variance {{ cite('nw87') }} with the fixed bandwidth
+max(<i>h</i> − 1, ⌊4(<i>n</i>/100)<sup>2/9</sup>⌋), i.e. the pilot lag of the Newey–West procedure
+{{ cite('nw94') }}, and the Harvey–Leybourne–Newbold small-sample correction with Student-<i>t</i> reference
+distribution {{ cite('hln') }}:</p>
+<div class="eq"><div class="body"><math display="block"><mrow>
+  <msub><mi>d</mi><mi>t</mi></msub><mo>=</mo><msubsup><mi>e</mi><mrow><mn>1</mn><mo>,</mo><mi>t</mi></mrow><mn>2</mn></msubsup><mo>−</mo><msubsup><mi>e</mi><mrow><mn>2</mn><mo>,</mo><mi>t</mi></mrow><mn>2</mn></msubsup><mo>,</mo><mspace width="1em"/>
+  <msup><mi>DM</mi><mo>*</mo></msup><mo>=</mo>
+  <msqrt><mfrac><mrow><mi>n</mi><mo>+</mo><mn>1</mn><mo>−</mo><mn>2</mn><mi>h</mi><mo>+</mo><mi>h</mi><mo>(</mo><mi>h</mi><mo>−</mo><mn>1</mn><mo>)</mo><mo>/</mo><mi>n</mi></mrow><mi>n</mi></mfrac></msqrt>
+  <mfrac><mover><mi>d</mi><mo>¯</mo></mover><msqrt><msub><mover><mi>σ</mi><mo>^</mo></mover><mrow><mi>LR</mi></mrow></msub><mo>/</mo><mi>n</mi></msqrt></mfrac>
+  <mo>∼</mo><msub><mi>t</mi><mrow><mi>n</mi><mo>−</mo><mn>1</mn></mrow></msub></mrow></math></div><div class="no">(4)</div></div>
+<p>A positive statistic means that the first model has the larger loss. Three kinds of test families are used, and
+Holm's adjustment {{ cite('holm') }} is applied within each family separately for every horizon and, for (a) and (b),
+for every loss: (a) all pairwise comparisons (exploratory); (b) every model against persistence on the grid-origin
+subset, where consecutive rows are 3 h apart and the DM bandwidth is set accordingly; and (c) a focused post hoc family
+that compares each EML variant and each control with ridge regression (defined after a first review, Section 3.3),
+complemented by an unadjusted paired circular block bootstrap interval of the RMSE difference. The DM tests use
+the seed-0 forecasts; for the key pairs we repeat the full pairwise family for every seed. Failure to reject equal
+accuracy is not evidence of equal accuracy, and we interpret non-significant differences accordingly.</p>

@@ -1,0 +1,328 @@
+{% import "sections/tables.html.j2" as T with context %}
+{% set B1 = N.h1.block %}{% set X = N.data_extra %}
+{% set LEARN = ["Linear", "Ridge", "Random Forest", "XGBoost", "LightGBM", "MLP", "LSTM", "Linear (Adam)", "MLP-hybrid", "EML-hybrid", "EML-pure", "EML-pos"] %}
+<h2>4. Results</h2>
+
+<h3>4.1 Contemporaneous covariates inflate apparent skill</h3>
+{% set NR = X.nowcast_by_revealing %}
+<p>Table 1 contrasts the forecast setting with the nowcast setting at <i>h</i> = 1. Using the covariates of the target
+hour instead of the origin lowers the ridge RMSE from {{ M1["Ridge"].RMSE|f(2) }} to {{ NOW["Ridge"].RMSE|f(2) }}
+µg m<sup>−3</sup>; its skill over persistence rises from {{ M1["Ridge"].Skill|f(3) }} to {{ NOW["Ridge"].Skill|f(3) }},
+more than three times higher. Persistence does not use covariates and is identical in both settings. For the tree
+ensembles and the LSTM the nowcast gain comes almost entirely from the {{ X.nowcast_revealing_share_test|pct }} of test
+hours in which PM<sub>10</sub> is PM<sub>2.5</sub> itself or PM<sub>2.5</sub>/0.8 (RMSE on those hours / on the others:
+random forest {{ NR["Random Forest"].revealing|f(1) }} / {{ NR["Random Forest"].other|f(1) }}, XGBoost
+{{ NR["XGBoost"].revealing|f(1) }} / {{ NR["XGBoost"].other|f(1) }}, LightGBM {{ NR["LightGBM"].revealing|f(1) }} /
+{{ NR["LightGBM"].other|f(1) }}, LSTM {{ NR["LSTM"].revealing|f(1) }} / {{ NR["LSTM"].other|f(1) }}; persistence
+{{ NR["Persistence"].other|f(1) }} on the others). The nowcast numbers do not describe a forecast that
+could have been issued. All remaining results use the forecast setting.</p>
+<p class="tcap"><b>Table 1.</b> Effect of the information set at <i>h</i> = 1 (test block, mean ± s.d. over five seeds
+for stochastic models). <i>Forecast</i>: covariates at the origin <i>o</i> = <i>t</i> − 1. <i>Nowcast</i>: covariates at
+the target hour <i>t</i>. Skill is the MSE skill score against persistence.</p>
+<table>
+<thead><tr><th class="l">Model</th><th class="num">RMSE forecast</th><th class="num">RMSE nowcast</th>
+<th class="num">Skill forecast</th><th class="num">Skill nowcast</th></tr></thead>
+<tbody>
+{% for m in MODELS if m in NOW and m in M1 and m != "Seasonal naive" %}
+<tr class="{{ 'eml' if m.startswith('EML') else '' }}"><td class="l">{{ m }}</td><td class="num">{{ M1[m]|pm("RMSE") }}</td>
+<td class="num">{{ NOW[m]|pm("RMSE") }}</td><td class="num">{{ M1[m].Skill|f(3) }}</td><td class="num">{{ NOW[m].Skill|f(3) }}</td></tr>
+{% endfor %}
+</tbody></table>
+
+<h3>4.2 Forecast accuracy across horizons</h3>
+{% set top1 = LEARN | map("extract", M1) | sort(attribute="RMSE") | list %}
+<p>Table 2 lists all metrics at <i>h</i> = 1, and Table 3 and Fig. {{ fig("rmse") }} compare the horizons. One hour
+ahead, PM<sub>2.5</sub> is hard to beat: persistence reaches {{ M1["Persistence"].RMSE|f(2) }} µg m<sup>−3</sup>
+(<i>R</i><sup>2</sup> = {{ M1["Persistence"].R2|f(3) }}), and the best learned models improve on it by only about
+{{ (top1[0].Skill*100)|round|int }}% in MSE. The lowest mean RMSEs are those of {{ top1[0].model }}
+({{ top1[0]|pm("RMSE") }}), {{ top1[1].model }} ({{ top1[1]|pm("RMSE") }}), {{ top1[2].model }}
+({{ top1[2]|pm("RMSE") }}) and {{ top1[3].model }} ({{ top1[3]|pm("RMSE") }}), within
+{{ (top1[3].RMSE - top1[0].RMSE)|f(2) }} µg m<sup>−3</sup> of each other. Persistence has a lower MAE
+({{ M1["Persistence"].MAE|f(2) }}) than every learned model, so the 1-h gains come from a minority of hours with
+large errors. Of the soft (unsnapped) models, only the pure EML tree on standardised inputs is worse than persistence
+({{ M1["EML-pure"]|pm("RMSE") }}, skill {{ M1["EML-pure"].Skill|f(3) }}). The same tree on inputs mapped to [1, 2]
+(EML-pos) comes close to the leading group ({{ M1["EML-pos"]|pm("RMSE") }}, {{ (M1["EML-pos"].RMSE - top1[0].RMSE)|f(2) }}
+µg m<sup>−3</sup> above the best model) and is the most stable across seeds.</p>
+{{ T.tbl_main(M1, MODELS, "<b>Table 2.</b> Test results at <i>h</i> = 1 (" ~ "{:,}".format(B1.n_test) ~ " hours, " ~ B1.test_start[:10] ~ " to " ~ B1.test_end[:10] ~ "). RMSE and MAE in µg m<sup>−3</sup>: mean ± s.d. over five seeds for stochastic models. Seed 0 [95% CI]: RMSE of the seed-0 forecast with its circular block-bootstrap interval (48-h blocks). Skill: MSE skill score against persistence. Bias: mean(forecast − observed). Params: trainable parameters (EML trees: effective count without the masked leaf logits; snapped trees: the two read-out parameters). Fit time: wall-clock seconds per training run (including hyperparameter search) on a shared CPU. Bold: lowest mean RMSE.") }}
+{% set sk6 = LEARN | map("extract", M6) | map(attribute="Skill") | list %}{% set sk24 = LEARN | map("extract", M24) | map(attribute="Skill") | list %}
+{% set top6 = LEARN | map("extract", M6) | sort(attribute="RMSE") | list %}{% set top24 = LEARN | map("extract", M24) | sort(attribute="RMSE") | list %}
+<p>At longer horizons persistence degrades quickly (RMSE {{ M6["Persistence"].RMSE|f(1) }} at 6 h and
+{{ M24["Persistence"].RMSE|f(1) }} at 24 h), and every soft learned model gains a clear margin (skill
+{{ sk6|min|f(2) }}–{{ sk6|max|f(2) }} at 6 h and {{ sk24|min|f(2) }}–{{ sk24|max|f(2) }} at 24 h). The leading group is
+again tight. At 6 h {{ top6[0].model }} ({{ top6[0].RMSE|f(2) }}), {{ top6[1].model }} ({{ top6[1].RMSE|f(2) }}),
+{{ top6[2].model }} ({{ top6[2].RMSE|f(2) }}) and {{ top6[3].model }} ({{ top6[3].RMSE|f(2) }}) lie within
+{{ (top6[3].RMSE - top6[0].RMSE)|f(2) }} µg m<sup>−3</sup>. At 24 h the order is {{ top24[0].model }}
+({{ top24[0].RMSE|f(2) }}), {{ top24[1].model }} ({{ top24[1].RMSE|f(2) }}), {{ top24[2].model }}
+({{ top24[2].RMSE|f(2) }}) and {{ top24[3].model }} ({{ top24[3].RMSE|f(2) }}). The seasonal naive forecast is never
+better than persistence. All learned models have a negative mean bias, small for the soft models and up to about
+−13 µg m<sup>−3</sup> for the snapped trees.</p>
+<p class="tcap"><b>Table 3.</b> Test RMSE (µg m<sup>−3</sup>) and MSE skill against persistence by horizon (mean ± s.d.
+over seeds). Bold: lowest mean RMSE at each horizon.</p>
+{{ T.tbl_horizons(MODELS) }}
+<figure>
+  <img src="figures/fig3_rmse.png" alt="Test RMSE with bootstrap intervals by horizon">
+  <figcaption><b>Fig. {{ fig("rmse") }}.</b> Test RMSE of the seed-0 forecast of every model, with 95% circular
+  block-bootstrap intervals, at 1, 6 and 24 h. The dotted line marks persistence. Marginal intervals of different
+  models are strongly correlated and are not a test of their differences (Section 4.3).</figcaption>
+</figure>
+
+<h3>4.3 Statistical comparison</h3>
+{% set g1 = N.h1.grid.dm.sq %}
+{% set bt1 = better_than(1) %}{% set nb1 = SOFT | reject("in", bt1) | list %}{% set bv = bad_vs_soft(1) %}
+{% set ab_better = better_than(1, kind="dm_abs") %}{% set ab_worse = better_than(1, kind="dm_abs", worse=True) %}
+<p>Fig. {{ fig("dm") }} shows all pairwise DM statistics at <i>h</i> = 1 with Holm-adjusted significance over the
+{{ (N.h1.dm|length) }} pairs. With squared loss on the full test block, {{ bt1|human }} are significantly better than
+persistence after adjustment (e.g. persistence vs ridge: DM = {{ dm(1, "Persistence", "Ridge").stat|f(2) }}, adjusted
+<i>p</i> = {{ dm(1, "Persistence", "Ridge").p_holm|pval }}); {{ nb1|human }} are not.
+{% set sp1 = soft_pairs_sig(1) %}{{ "No difference among the other soft learned models is significant" if not sp1 else "Among the other soft learned models only " ~ (sp1|human) ~ " differ significantly" }},
+and EML-pure and both snapped trees are {{ "significantly worse than every soft learned model" if bv.all_worse else "worse than the soft learned models" }} (|DM| ≥ {{ (bv.min_abs - 0.05)|f(1) }}, adjusted
+<i>p</i> {{ "&lt; 0.001" if bv.max_p < 0.001 else "≤ " ~ (bv.max_p|pval) }}).</p>
+{% set spa1 = soft_pairs_sig(1, "dm_abs") %}
+<p>This 1-h result is fragile in two ways. First, with absolute loss {{ "no model is" if not ab_better else (ab_better|human) ~ " are" }}
+significantly better than persistence, and {{ ab_worse|human }} are significantly worse (e.g. EML-pos vs persistence:
+DM = {{ dm(1, "EML-pos", "Persistence", "dm_abs").stat|f(2) }}, adjusted <i>p</i> =
+{{ dm(1, "EML-pos", "Persistence", "dm_abs").p_holm|pval }}), and several soft learned models differ from each other
+({{ spa1|human }}; the first model of each pair has the larger loss). Second, on the
+{{ "{:,}".format(N.h1.grid.n) }} grid-aligned origins,
+where no predictor can contain an interpolated value that depends on a later grid point,
+{{ "no model is" if not grid_sig(1) else (grid_sig(1)|human) ~ " are" }} significantly better than persistence even before
+adjustment (ridge: DM = {{ g1["Ridge"].stat|f(2) }}, <i>p</i> = {{ g1["Ridge"].p|pval }}; EML-hybrid:
+{{ g1["EML-hybrid"].stat|f(2) }}, <i>p</i> = {{ g1["EML-hybrid"].p|pval }}; random forest:
+{{ g1["Random Forest"].stat|f(2) }}). This subset is one third of the test hours, so part of the loss of significance is
+a loss of power. For the models that are significant on the full block, the skill on grid and non-grid origins does not
+differ detectably (bootstrap); a grid effect is detectable for {{ grid_detect(True)|human }}. {% if grid_all(6) and grid_all(24) %}At 6 and 24 h every soft learned model beats persistence
+significantly on the grid-origin subset under both losses{% else %}At 6 and 24 h the learned models beat persistence by
+wide margins{% endif %}{% if (SOFT | reject("in", better_than(6)) | list | length == 0) and (SOFT | reject("in", better_than(24)) | list | length == 0) %}, and on the full block all of them do so with squared loss after adjustment{% endif %} (Table 4).
+{% set sp6 = soft_pairs_sig(6) %}{% set sp24 = soft_pairs_sig(24) %}Among the soft learned models, the significant pairwise
+differences (the first model of each pair has the larger loss) are {{ sp6|human }} at 6 h and {{ sp24|human }} at
+24 h.</p>
+<p class="tcap"><b>Table 4.</b> Selected Diebold–Mariano comparisons on the full test block (seed-0 forecasts, squared
+loss). DM &gt; 0: the first model has the larger loss. <i>p</i><sub>Holm</sub> is adjusted over all pairs at that
+horizon.</p>
+<table class="full">
+<thead><tr><th class="l">Comparison</th>{% for h in (1, 6, 24) %}<th class="num">DM ({{ h }} h)</th><th class="num"><i>p</i></th><th class="num"><i>p</i><sub>Holm</sub></th>{% endfor %}</tr></thead>
+<tbody>
+{% for a, b in [("Persistence", "Ridge"), ("Persistence", "Random Forest"), ("Persistence", "EML-pos"), ("Ridge", "EML-hybrid"),
+                ("Ridge", "EML-pos"), ("Linear", "EML-hybrid"), ("Random Forest", "EML-pos"), ("EML-pure", "EML-pos"),
+                ("EML-pure (snapped)", "EML-pure"), ("EML-pure (snapped)", "Persistence")] %}
+<tr><td class="l">{{ a }} vs {{ b }}</td>{% for h in (1, 6, 24) %}{% set r = dm(h, a, b) %}
+<td class="num">{{ r.stat|f(2) }}</td><td class="num">{{ r.p|pval }}</td><td class="num">{{ r.p_holm|pval }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody></table>
+{% set s6 = seeds_sig(6, "EML-hybrid vs Linear") %}{% set s24 = seeds_sig(24, "EML-hybrid vs Linear") %}
+{% set hm24 = dm(24, "EML-hybrid", "MLP-hybrid") %}{% set la24 = dm(24, "Linear (Adam)", "EML-hybrid") %}
+<p><b>Comparisons with ridge regression.</b> Table 5 shows the focused post hoc family. EML-hybrid has a lower RMSE than
+ridge for every seed at all three horizons, but the difference is small: {{ N.h1.vs_ridge["EML-hybrid"].rmse_diff|f(2) }},
+{{ N.h6.vs_ridge["EML-hybrid"].rmse_diff|f(2) }} and {{ N.h24.vs_ridge["EML-hybrid"].rmse_diff|f(2) }} µg m<sup>−3</sup>
+at 1, 6 and 24 h (seed 0). For seed 0 it is significant within the family only at 24 h (adjusted <i>p</i> =
+{{ N.h24.vs_ridge["EML-hybrid"].p_holm|pval }}; paired interval [{{ N.h24.vs_ridge["EML-hybrid"].ci_lo|f(2) }},
+{{ N.h24.vs_ridge["EML-hybrid"].ci_hi|f(2) }}]); recomputing the family for each seed, it is significant for
+{{ ridge_seeds(6, "EML-hybrid") }} of 5 seeds at 6 h and {{ ridge_seeds(24, "EML-hybrid") }} of 5 at 24 h. In the
+full pairwise family the same 24-h comparison is not significant (adjusted <i>p</i> =
+{{ dm(24, "Ridge", "EML-hybrid").p_holm|pval }}). EML-pos is about as good at 24 h
+({{ N.h24.vs_ridge["EML-pos"].rmse_diff|f(2) }}; significant for {{ ridge_seeds(24, "EML-pos") }} of 5 seeds).
+Training the linear branch alone with the EML loop (Linear (Adam)) changes the RMSE relative to ridge by
+{{ N.h1.vs_ridge["Linear (Adam)"].rmse_diff|f(2) }}, {{ N.h6.vs_ridge["Linear (Adam)"].rmse_diff|f(2) }} and
+{{ N.h24.vs_ridge["Linear (Adam)"].rmse_diff|f(2) }} µg m<sup>−3</sup> (significant at 6 h for
+{{ ridge_seeds(6, "Linear (Adam)") }} of 5 seeds), so at 1 and 6 h differences of the EML-hybrid's size also arise
+from the training procedure alone. At 24 h they do not: there EML-hybrid is better than its own linear branch trained
+the same way (DM = {{ la24.stat|f(2) }}, adjusted <i>p</i> = {{ la24.p_holm|pval }}, all pairs), so its small 24-h gain
+comes from the nonlinear branch. A small MLP branch (MLP-hybrid) gives a gain of the same sign (mean RMSE
+{{ M24["MLP-hybrid"].RMSE|f(2) }} against {{ M24["Ridge"].RMSE|f(2) }} for ridge and {{ M24["EML-hybrid"].RMSE|f(2) }}
+for EML-hybrid), and EML-hybrid and MLP-hybrid do not differ significantly (DM = {{ hm24.stat|f(2) }}, <i>p</i> =
+{{ hm24.p|pval }}). The data therefore show a small benefit of a nonlinear correction at 24 h, but no evidence that the
+EML operator is a better correction than a generic one. When the full pairwise family is recomputed for each seed,
+EML-hybrid is significantly better than OLS for {{ "seeds " ~ (s6|human) if s6|length > 1 else ("seed " ~ (s6|human) if s6 else "no seed") }}
+at 6 h and {{ "seeds " ~ (s24|human) if s24|length > 1 else ("seed " ~ (s24|human) if s24 else "no seed") }} at 24 h,
+and never significantly better than ridge.</p>
+<p class="tcap"><b>Table 5.</b> Focused post hoc comparison with ridge regression (seed-0 forecasts; family defined after
+a first review, Section 3.3). ΔRMSE = RMSE(model) − RMSE(ridge) in µg m<sup>−3</sup> with an unadjusted paired 95%
+circular block-bootstrap interval; DM test with Holm adjustment within this family of five comparisons. The interval and
+the adjusted test can disagree (e.g. EML-hybrid at 6 h).</p>
+<table class="full">
+<thead><tr><th class="l">Model</th>{% for h in (1, 6, 24) %}<th class="num">ΔRMSE ({{ h }} h) [95% CI]</th><th class="num"><i>p</i><sub>Holm</sub></th>{% endfor %}</tr></thead>
+<tbody>
+{% for m in ["EML-hybrid", "EML-pure", "EML-pos", "Linear (Adam)", "MLP-hybrid"] %}
+<tr class="{{ 'eml' if m.startswith('EML') else '' }}"><td class="l">{{ m }}</td>{% for h in (1, 6, 24) %}{% set r = N["h" ~ h].vs_ridge[m] %}
+<td class="num">{{ r.rmse_diff|f(2) }} [{{ r.ci_lo|f(2) }}, {{ r.ci_hi|f(2) }}]{{ "*" if r.lower_every_seed else "" }}</td><td class="num">{{ r.p_holm|pval }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody></table>
+<p class="tnote">* Lower RMSE than ridge for all five seeds.</p>
+<figure>
+  <img src="figures/fig4_dm.png" alt="Pairwise Diebold-Mariano statistics at h = 1" style="width:82%">
+  <figcaption><b>Fig. {{ fig("dm") }}.</b> Pairwise HLN-corrected Diebold–Mariano statistics at <i>h</i> = 1 (seed-0
+  forecasts, squared loss, full test block). A positive value means that the row model has the larger loss. * and **
+  mark Holm-adjusted <i>p</i> &lt; 0.05 and &lt; 0.01 over all {{ N.h1.dm|length }} pairs.</figcaption>
+</figure>
+
+<h3>4.4 What the EML trees learn</h3>
+<p><b>Hybrid blend.</b> In EML-hybrid the learned blend weight α is {{ mean_of(1, "EML-hybrid", "blend_alpha")|f(2) }}
+at 1 h, {{ mean_of(6, "EML-hybrid", "blend_alpha")|f(2) }} at 6 h and {{ mean_of(24, "EML-hybrid", "blend_alpha")|f(2) }}
+at 24 h. The weight alone overstates the role of the tree, because the tree's read-out scale is also learned. On the test
+block the standard deviation of the tree's contribution α(<i>s</i>·<i>T</i> + <i>c</i>) is only
+{{ mean_of(1, "EML-hybrid", "test_branch_std", "eml")|f(3) }} at 1 h, against
+{{ mean_of(1, "EML-hybrid", "test_branch_std", "linear")|f(3) }} for the linear part (standardised units); at 6 and
+24 h the ratios are {{ mean_of(6, "EML-hybrid", "test_branch_std", "eml")|f(2) }} :
+{{ mean_of(6, "EML-hybrid", "test_branch_std", "linear")|f(2) }} and
+{{ mean_of(24, "EML-hybrid", "test_branch_std", "eml")|f(2) }} :
+{{ mean_of(24, "EML-hybrid", "test_branch_std", "linear")|f(2) }}. EML-hybrid is therefore a linear model with a small
+nonlinear correction, which is consistent with Section 4.3.</p>
+<p><b>Input domain and depth.</b> Mapping the inputs to [1, 2] is the most effective change to the pure tree at 1 h. It
+lowers the RMSE from {{ M1["EML-pure"].RMSE|f(2) }} to {{ M1["EML-pos"].RMSE|f(2) }} and the seed-to-seed s.d. from
+{{ M1["EML-pure"].RMSE_sd|f(2) }} to {{ M1["EML-pos"].RMSE_sd|f(3) }}. At 24 h EML-pure is already among the best models
+({{ M24["EML-pure"].RMSE|f(2) }}) and EML-pos changes little; at 6 h EML-pure ({{ M6["EML-pure"].RMSE|f(2) }}) is close to
+ridge ({{ M6["Ridge"].RMSE|f(2) }}) but {{ (M6["EML-pure"].RMSE - M6["Random Forest"].RMSE)|f(1) }} µg m<sup>−3</sup>
+behind the random forest, and EML-pos ({{ M6["EML-pos"].RMSE|f(2) }}) closes that gap. With
+standardised inputs, deeper trees help at 1 h (Table 6: {{ DEP["EML-pure-d2"].RMSE|f(2) }} at depth 2,
+{{ M1["EML-pure"].RMSE|f(2) }} at depth 3 and {{ DEP["EML-pure-d4"].RMSE|f(2) }} at depth 4), but even depth 4 only
+matches persistence. EML-hybrid is insensitive to depth. Fig. {{ fig("emlw") }}a shows the softmax weights of a trained
+EML-pure tree: most node arguments remain diffuse mixtures of many predictors, with a few sharp choices such as the
+latest PM<sub>2.5</sub> value. {% set e1 = ep_range(1, "EML-pure") %}{% set e2 = ep_range(1, "EML-hybrid") %}The validation loss reaches its minimum after
+{{ e1[0] }}–{{ e1[1] }} epochs for EML-pure and {{ e2[0] }}–{{ e2[1] }} for EML-hybrid at 1 h (Fig. {{ fig("emlw") }}b).</p>
+<p class="tcap"><b>Table 6.</b> Depth ablation at <i>h</i> = 1 (test RMSE, mean ± s.d. over five seeds; depth 3 from
+Table 2).</p>
+<table>
+<thead><tr><th class="l">Variant</th><th class="num">Depth 2</th><th class="num">Depth 3</th><th class="num">Depth 4</th></tr></thead>
+<tbody>
+<tr class="eml"><td class="l">EML-hybrid</td><td class="num">{{ DEP["EML-hybrid-d2"]|pm("RMSE") }}</td><td class="num">{{ M1["EML-hybrid"]|pm("RMSE") }}</td><td class="num">{{ DEP["EML-hybrid-d4"]|pm("RMSE") }}</td></tr>
+<tr class="eml"><td class="l">EML-pure</td><td class="num">{{ DEP["EML-pure-d2"]|pm("RMSE") }}</td><td class="num">{{ M1["EML-pure"]|pm("RMSE") }}</td><td class="num">{{ DEP["EML-pure-d4"]|pm("RMSE") }}</td></tr>
+<tr class="eml"><td class="l">EML-pure (snapped)</td><td class="num">{{ DEP["EML-pure-d2 (snapped)"]|pm("RMSE") }}</td><td class="num">{{ M1["EML-pure (snapped)"]|pm("RMSE") }}</td><td class="num">{{ DEP["EML-pure-d4 (snapped)"]|pm("RMSE") }}</td></tr>
+</tbody></table>
+<figure>
+  <img src="figures/fig6_eml.png" alt="EML softmax weights and training curves">
+  <figcaption><b>Fig. {{ fig("emlw") }}.</b> (a) Softmax input weights of the depth-3 EML-pure tree (seed 0,
+  <i>h</i> = 1). Rows are the <i>a</i> and <i>b</i> arguments of nodes 0–6 (node 0 is the root); columns are the
+  constant, the predictors and the child output. (b) Validation MSE during training for all seeds of EML-pure and
+  EML-hybrid.</figcaption>
+</figure>
+{% set s1 = snap_best(1) %}{% set s6 = snap_best(6) %}{% set s24 = snap_best(24) %}{% set pf = profile() %}{% set F1 = N.h1.formula %}
+<p><b>Closed-form expressions.</b> After hardening, straight-through training and snapping, EML-pure becomes an exact
+expression of the clamped operator. Table 7 lists, for each horizon, the expression of the seed with the lowest
+validation error. At 1 h it is</p>
+<div class="formula">{{ s1.expression }} &nbsp;=&nbsp; {{ s1.simplified|replace("log", "ln")|replace("-", "−")|replace("z_pm25", "z_pm25") }}</div>
+<p>with <span class="mono">z_name</span> the standardised, training-range-clipped predictors. Re-evaluating it
+reproduces the stored forecasts to within {{ "0.001" if F1.max_abs_diff_to_stored < 0.001 else (F1.max_abs_diff_to_stored|f(3)) }} µg m<sup>−3</sup>. Because of the clamps
+in Eq. (3) the fitted rule is piecewise: a clamp of Eq. (3) or the ±50 output clip is active in
+{{ F1.clamp_share_test|pct }} of the test hours ({{ F1.clamp_share_train|pct }} of the training hours). Fig. {{ fig("formula") }} shows its response to the origin
+concentration in a dry hour. The forecast rises only from {{ pf.f10|f(0) }} to {{ pf.f80|f(0) }} µg m<sup>−3</sup> as the
+origin value goes from 10 to 80 µg m<sup>−3</sup>. At {{ pf.first_clamp|f(0) }} µg m<sup>−3</sup> the logarithm's
+argument becomes non-positive, the clamp takes over, and the forecast jumps from {{ pf.before|f(0) }} to
+{{ pf.after|f(0) }} µg m<sup>−3</sup>; above about {{ pf.plateau|f(0) }} µg m<sup>−3</sup> the output clip makes it
+constant ({{ pf.top|f(0) }} µg m<sup>−3</sup>). The expression is short and exact, but it is not a persistence-like
+rule, and its test RMSE ({{ s1.rmse|f(2) }}) is worse than persistence ({{ M1["Persistence"].RMSE|f(2) }}). At 6 and
+24 h a clamp or the output clip is active in {{ N.h6.formula.clamp_share_test|pct }} and
+{{ N.h24.formula.clamp_share_test|pct }} of the test hours (the output clip alone in
+{{ N.h24.formula.output_clip_share_test|pct }} at 24 h). At 6 and 24 h the snapped trees have a small positive mean skill
+({{ M6["EML-pure (snapped)"].Skill|f(2) }} and {{ M24["EML-pure (snapped)"].Skill|f(2) }}, about
+{{ (100 * M6["EML-pure (snapped)"].Skill / M6["EML-pure"].Skill)|round|int }}% and
+{{ (100 * M24["EML-pure (snapped)"].Skill / M24["EML-pure"].Skill)|round|int }}% of the soft tree's skill), but it is not
+significant against persistence (seed 0: <i>p</i> = {{ dm(6, "EML-pure (snapped)", "Persistence").p|pval }} and
+{{ dm(24, "EML-pure (snapped)", "Persistence").p|pval }}); at 1 h they are worse than persistence.
+Snapping EML-pos fails: in the positive domain a one-hot tree whose root exponent is itself a nested exponential exceeds
+the output clip for every input, so most snapped EML-pos trees return the training-block mean at every hour (RMSE
+{{ M1["EML-pos (snapped)"]|pm("RMSE") }} at 1 h).</p>
+<figure>
+  <img src="figures/fig10_formula.png" alt="Response of the snapped 1-h formula to origin PM2.5" style="width:62%">
+  <figcaption><b>Fig. {{ fig("formula") }}.</b> Response of the snapped 1-h EML-pure expression (seed {{ s1.seed }}) to
+  the PM<sub>2.5</sub> value at the origin, for a dry hour with all other inputs at their training medians. Darker points
+  mark inputs for which a clamp of Eq. (3) is active. The dotted line is persistence.</figcaption>
+</figure>
+<p class="tcap"><b>Table 7.</b> Snapped EML-pure expressions (seed with the lowest validation MSE among five) and their
+test RMSE. Variables are standardised predictors; the affine read-out <i>s</i>·<i>T</i> + <i>c</i> is omitted. Clamp:
+share of test hours in which at least one clamp of Eq. (3) or the ±50 output clip is active.</p>
+<table class="full">
+<thead><tr><th class="l">h</th><th class="l">Expression</th><th class="num">Seed</th><th class="num">Clamp</th><th class="num">Test RMSE</th><th class="num">Persistence</th></tr></thead>
+<tbody>
+{% for h, s, M in [(1, s1, M1), (6, s6, M6), (24, s24, M24)] %}
+<tr><td class="l">{{ h }} h</td><td class="l mono" style="font-size:7.2pt">{{ s.expression }}</td><td class="num">{{ s.seed }}</td>
+<td class="num">{{ N["h" ~ h].formula.clamp_share_test|pct }}</td><td class="num">{{ s.rmse|f(2) }}</td><td class="num">{{ M["Persistence"].RMSE|f(2) }}</td></tr>
+{% endfor %}
+</tbody></table>
+
+<h3>4.5 Robustness</h3>
+{% set f3 = N.cv_h1.folds.fold3 %}
+<p><b>Expanding-window evaluation.</b> Table 8 and Fig. {{ fig("cv") }} repeat the 1-h comparison on five consecutive
+test periods. The random forest has the lowest RMSE in four of the five folds (mean rank
+{{ CV["Random Forest"].mean_rank|f(1) }}), followed by LightGBM ({{ CV["LightGBM"].mean_rank|f(1) }}) and ridge
+({{ CV["Ridge"].mean_rank|f(1) }}); ridge and the random forest beat persistence in every fold. EML-hybrid, which had
+the lowest mean RMSE on the main test block, ranks {{ CV["EML-hybrid"].mean_rank|f(1) }} on average. It is worse than
+persistence in four of the five folds, and its mean RMSE ({{ CV["EML-hybrid"].mean|f(2) }}) is above that of
+persistence ({{ CV["Persistence"].mean|f(2) }}). EML-pos ({{ CV["EML-pos"].mean|f(2) }}) is close to persistence, and
+EML-pure ({{ CV["EML-pure"].mean|f(2) }}) is worse. Fold 3 ({{ f3.test_start[:10] }} to {{ f3.test_end[:10] }}) is the
+most volatile period of the record and contains its most polluted month (November 2023); all models do worst there, and
+the exponential trees suffer most. {% set fd1 = N.cv_h1.folds.fold1 %}With one seed per fold and no per-fold tests these results are descriptive, and the
+last fold contains the main test period; still, they give no indication that the small margin of EML-hybrid on the main
+test block holds in other periods. The first fold, which trains on about seven months of data
+({{ fd1.train_start[:10] }} to {{ fd1.test_start[:10] }}), is particularly unfavourable to the EML trees.</p>
+<p class="tcap"><b>Table 8.</b> Expanding-window evaluation at <i>h</i> = 1 (RMSE, seed 0; hyperparameters re-selected
+in every fold). Mean rank is the average rank across the five folds (1 = best).</p>
+<table class="full">
+<thead><tr><th class="l">Model</th>{% for k in range(1, 6) %}<th class="num">Fold {{ k }}</th>{% endfor %}<th class="num">Mean</th><th class="num">S.d.</th><th class="num">Mean rank</th></tr></thead>
+<tbody>
+{% for m in MODELS if m in CV %}{% set r = CV[m] %}
+<tr class="{{ 'eml' if m.startswith('EML') else '' }}"><td class="l">{{ m }}</td>{% for k in range(1, 6) %}<td class="num">{{ r["fold" ~ k]|f(2) }}</td>{% endfor %}
+<td class="num">{{ r.mean|f(2) }}</td><td class="num">{{ r.sd|f(2) }}</td><td class="num">{{ r.mean_rank|f(1) }}</td></tr>
+{% endfor %}
+</tbody></table>
+<figure>
+  <img src="figures/fig7_cv.png" alt="Expanding-window RMSE by fold" style="width:80%">
+  <figcaption><b>Fig. {{ fig("cv") }}.</b> RMSE of each model in the five expanding-window folds at
+  <i>h</i> = 1.</figcaption>
+</figure>
+{% set NS = N.forecast_h1_allcov_noclip.seed_rmse["EML-hybrid"] %}
+<p><b>Gaseous covariates and input clipping.</b> Adding CO, NO<sub>2</sub>, O<sub>3</sub> and SO<sub>2</sub> changes the
+RMSE of the linear models, tree ensembles, MLP and EML-hybrid by less than 0.1 µg m<sup>−3</sup> (ridge
+{{ ALL["Ridge"].RMSE|f(2) }} vs {{ M1["Ridge"].RMSE|f(2) }}, random forest {{ ALL["Random Forest"].RMSE|f(2) }} vs
+{{ M1["Random Forest"].RMSE|f(2) }}, EML-hybrid {{ ALL["EML-hybrid"].RMSE|f(2) }} vs {{ M1["EML-hybrid"].RMSE|f(2) }}),
+raises that of the LSTM from {{ M1["LSTM"].RMSE|f(2) }} to {{ ALL["LSTM"].RMSE|f(2) }} and that of EML-pure from
+{{ M1["EML-pure"].RMSE|f(2) }} to {{ ALL["EML-pure"].RMSE|f(2) }}. Without clipping to the training range, the gases
+expose a weakness of exponential models. In April and early May 2025 SO<sub>2</sub> reaches up to
+{{ X.so2_test_max|f(0) }} µg m<sup>−3</sup>, about twice its training maximum ({{ X.so2_train_max|f(0) }}), and the
+EML-hybrid forecasts of three of the five seeds diverge (Fig. {{ fig("noclip") }}): its RMSE becomes
+{{ NOCLIP["EML-hybrid"]|pm("RMSE") }} (seeds {{ NS.values()|min|f(1) }}–{{ NS.values()|max|f(1) }}). EML-pure degrades
+to {{ NOCLIP["EML-pure"].RMSE|f(2) }}. The tree ensembles are unaffected ({{ NOCLIP["Random Forest"].RMSE|f(2) }}),
+because their piecewise-constant forecasts cannot leave the training range, and ridge degrades only slightly
+({{ NOCLIP["Ridge"].RMSE|f(2) }}).</p>
+<figure>
+  <img src="figures/fig9_noclip.png" alt="Monthly RMSE with and without input clipping">
+  <figcaption><b>Fig. {{ fig("noclip") }}.</b> Monthly test RMSE at <i>h</i> = 1 in the sensitivity run with gaseous
+  covariates, (a) with inputs clipped to the training range and (b) without clipping (seed 0, log scale).</figcaption>
+</figure>
+{% set pos_grid = [] %}{% for m in LEARN if sub_row(1, m).Skill_knot_origin > 0 %}{% set _ = pos_grid.append(m) %}{% endfor %}
+{% set neg_grid = [] %}{% for m in LEARN if sub_row(1, m).Skill_knot_origin <= 0 and sub_row(1, m).Skill_all > 0 %}{% set _ = neg_grid.append(m) %}{% endfor %}
+{% set drops = [] %}{% for m in LEARN %}{% set _ = drops.append([sub_row(1, m).Skill_all - sub_row(1, m).Skill_knot_origin, m]) %}{% endfor %}{% set drops = drops | sort(reverse=true) %}
+{% set ns = [] %}{% for m in LEARN %}{% set _ = ns.append([sub_row(1, m).Skill_no_spike, m]) %}{% endfor %}{% set ns = ns | sort(reverse=true) %}
+<p><b>Interpolated hours, spikes and high-pollution hours.</b> Table 9 recomputes the skill on two subsets. On the
+grid-aligned origins the 1-h skill of every model drops; {{ neg_grid|human }} fall below persistence, EML-pure falls
+further, and {{ pos_grid|human }} keep a small positive skill (ridge {{ sub_row(1, "Ridge").Skill_knot_origin|f(3) }},
+EML-hybrid {{ sub_row(1, "EML-hybrid").Skill_knot_origin|f(3) }}). The largest drops are those of
+{{ drops[0][1] }}, {{ drops[1][1] }} and {{ drops[2][1] }} ({{ drops[2][0]|f(2) }}–{{ drops[0][0]|f(2) }}), the smallest
+those of the linear models; at 6 and 24 h the subset changes little. The second subset removes the
+{{ N.h1.subsets_n.all - N.h1.subsets_n.no_spike }} test hours flagged as short spikes. It is selected with the observed
+series, including later hours, so it shares the caveat discussed below. Without these hours all errors fall and the 1-h
+ranking changes: {{ ns[0][1] }}, {{ ns[1][1] }} and {{ ns[2][1] }} have the highest skill, so the full-block 1-h ranking
+among the leading models depends on a few spike hours. We also looked at the
+{{ N.h1.regime_n["y>=P90"] }} test hours at or above the 90th percentile ({{ N.h1.regime_n.P90|f(0) }}
+µg m<sup>−3</sup>): there the linear models and EML-hybrid have the lowest 1-h RMSE ({{ G1["Ridge"]["y>=P90"]|f(1) }}
+and {{ G1["EML-hybrid"]["y>=P90"]|f(1) }}, random forest {{ G1["Random Forest"]["y>=P90"]|f(1) }}, persistence
+{{ G1["Persistence"]["y>=P90"]|f(1) }}). Because this subset is selected on the observed outcome, such rankings
+favour forecasts biased towards high values and should not be read as a comparison of forecast quality
+{{ cite('lerch') }}. Fig. {{ fig("ts") }} shows that in the most polluted test week the forecasts follow the observed
+rises and falls with a delay of about one hour, much like persistence.</p>
+<p class="tcap"><b>Table 9.</b> MSE skill against persistence on evaluation subsets (seed 0). <i>All</i>: full test
+block. <i>Grid</i>: origins on the 3-hourly UTC grid ({{ N.h1.subsets_n.knot_origin }} hours at 1 h). <i>No spikes</i>:
+short spikes removed.</p>
+<table class="full">
+<thead><tr><th class="l" rowspan="2">Model</th>{% for h in (1, 6, 24) %}<th colspan="3">h = {{ h }} h</th>{% endfor %}</tr>
+<tr>{% for h in (1, 6, 24) %}<th class="num">All</th><th class="num">Grid</th><th class="num">No spikes</th>{% endfor %}</tr></thead>
+<tbody>
+{% for m in MODELS if m not in ("Persistence", "Seasonal naive") %}
+<tr class="{{ 'eml' if m.startswith('EML') else '' }}"><td class="l">{{ m }}</td>{% for h in (1, 6, 24) %}{% set r = sub_row(h, m) %}
+<td class="num">{{ r.Skill_all|f(3) }}</td><td class="num">{{ r.Skill_knot_origin|f(3) }}</td><td class="num">{{ r.Skill_no_spike|f(3) }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody></table>
+<figure>
+  <img src="figures/fig5_timeseries.png" alt="Observed and forecast PM2.5 in two test weeks">
+  <figcaption><b>Fig. {{ fig("ts") }}.</b> Observed PM<sub>2.5</sub> and seed-0 forecasts at <i>h</i> = 1 in (a) the most
+  polluted and (b) the cleanest week of the test block.</figcaption>
+</figure>

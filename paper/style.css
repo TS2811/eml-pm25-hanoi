@@ -1,0 +1,54 @@
+@page { size: A4; margin: 22mm 20mm 22mm 20mm;
+  @bottom-center { content: counter(page); font: 9pt "Charter", "Georgia", serif; color: #555; } }
+html { font-family: "Charter", "Bitstream Charter", "Georgia", "Cambria", serif; font-size: 10.6pt;
+  line-height: 1.42; color: #111; }
+body { margin: 0; }
+main { max-width: 170mm; margin: 0 auto; }
+h1.title { font-size: 17.5pt; line-height: 1.22; margin: 0 0 8pt; font-weight: 700; text-align: left; }
+.authors { font-size: 10.5pt; margin: 4pt 0 2pt; }
+.affil { font-size: 9pt; color: #333; margin: 0 0 2pt; }
+.meta { font-size: 8.6pt; color: #444; margin: 2pt 0 10pt; }
+.abstract { border-top: 1.2pt solid #111; border-bottom: 0.6pt solid #111; padding: 7pt 0 8pt; margin: 6pt 0 10pt; }
+.abstract h2 { font-size: 10pt; margin: 0 0 3pt; text-transform: uppercase; letter-spacing: 0.06em; }
+.abstract p { margin: 0 0 4pt; text-align: justify; hyphens: auto; }
+.keywords { font-size: 9.2pt; margin-top: 4pt; }
+.highlights { font-size: 9.4pt; margin: 0 0 10pt; }
+.highlights h2 { font-size: 10pt; margin: 0 0 2pt; text-transform: uppercase; letter-spacing: 0.06em; }
+.highlights ul { margin: 0; padding-left: 14pt; }
+h2 { font-size: 12pt; margin: 14pt 0 5pt; break-after: avoid; }
+h3 { font-size: 10.8pt; margin: 10pt 0 4pt; font-style: italic; font-weight: 600; break-after: avoid; }
+p { margin: 0 0 6pt; text-align: justify; hyphens: auto; orphans: 3; widows: 3; }
+ul, ol { margin: 2pt 0 6pt; padding-left: 16pt; }
+li { margin-bottom: 2pt; text-align: justify; }
+figure { margin: 8pt 0 10pt; break-inside: avoid; text-align: center; }
+figure img { max-width: 100%; }
+figcaption { font-size: 8.8pt; line-height: 1.35; text-align: justify; margin-top: 4pt; color: #222; }
+figcaption b, .tcap b { font-weight: 700; }
+.tcap { font-size: 8.8pt; line-height: 1.35; text-align: justify; margin: 8pt 0 3pt; break-after: avoid; }
+table { border-collapse: collapse; margin: 0 auto 10pt; font-size: 8.4pt; break-inside: avoid;
+  font-variant-numeric: tabular-nums; }
+table.full { width: 100%; }
+thead th { border-top: 1.1pt solid #111; border-bottom: 0.6pt solid #111; padding: 2.5pt 5pt; font-weight: 600; }
+tbody td { padding: 2pt 5pt; }
+tbody tr:last-child td { border-bottom: 1.1pt solid #111; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+td.l, th.l { text-align: left; }
+tr.sep td { border-top: 0.4pt solid #999; }
+tr.eml td { background: #fbeff2; }
+.best { font-weight: 700; }
+.tnote { font-size: 8pt; color: #333; margin: -6pt auto 10pt; text-align: justify; }
+math { font-size: 1.02em; }
+math[display="block"] { margin: 5pt 0; }
+.eq { display: flex; align-items: center; margin: 5pt 0 7pt; }
+.eq .body { flex: 1; text-align: center; }
+.eq .no { width: 28pt; text-align: right; }
+code, .mono { font-family: "Consolas", "DejaVu Sans Mono", monospace; font-size: 0.88em; }
+.formula { font-family: "Consolas", "DejaVu Sans Mono", monospace; font-size: 8pt; background: #f6f6f6;
+  padding: 4pt 6pt; border-left: 2pt solid #7a0177; text-align: left; word-break: break-word; margin: 3pt 0 6pt; }
+.todo { background: #fff3a3; padding: 0 2pt; }
+.refs { font-size: 8.6pt; line-height: 1.32; }
+.refs li { margin-bottom: 2.5pt; text-align: left; }
+.small { font-size: 8.8pt; }
+.backmatter h2 { font-size: 10.5pt; }
+.backmatter p { font-size: 9.2pt; }
+.pb { break-before: page; }

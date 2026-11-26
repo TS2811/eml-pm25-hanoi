@@ -1,0 +1,106 @@
+{% set s1 = snap_best(1) %}{% set X = N.data_extra %}
+<h2>5. Discussion</h2>
+<h3>5.1 What the experiments say about EML trees</h3>
+<p>The EML operator is a remarkable mathematical object: with the constant 1 and complex intermediate values it
+generates the elementary functions of a scientific calculator {{ cite('odrz') }}. The trees we train do not inherit
+this completeness. Our operator is real-valued and clamped (Eq. 3), so the complex intermediates and ln 0 = −∞ of the
+original construction are replaced by constants, and a depth-3 tree holds at most seven nodes, fewer than the shortest
+known EML forms of addition and multiplication need. Our results therefore concern shallow, real-valued EML trees, not
+the operator's universality as such.</p>
+<p>Within that scope the picture is consistent. Under squared loss we found no significant difference between a soft,
+trainable EML tree and ridge regression or the tree ensembles at any horizon, provided its inputs are mapped to the
+logarithm's natural domain (EML-pos) or, at 24 h, even without that; non-significance does not establish equal accuracy,
+and under absolute loss at 1 h EML-pos is significantly worse than the linear models. Nor do the EML trees beat the
+alternatives by a margin that holds up. EML-hybrid's 24-h RMSE is about
+{{ N.h24.vs_ridge["EML-hybrid"].rmse_diff|abs|f(1) }} µg m<sup>−3</sup> below ridge, which is significant only in the
+post hoc family and for {{ ridge_seeds(24, "EML-hybrid") }} of 5 seeds; it is significantly below its own linear
+branch, but not significantly different from a hybrid with a small MLP instead of the EML tree. On the expanding-window
+evaluation EML-hybrid is less reliable than ridge or a random forest. The hybrid design of the earlier draft looks
+competitive mainly because its linear branch does most of the work.</p>
+<p>Three properties of the real, clamped operator explain most of what we observed. First, the logarithm is defined
+only on positive arguments. With standardised predictors a large share of the leaf arguments is clamped, which removes
+both the logarithm and its gradient; moving the inputs to [1, 2] reduced the 1-h error by about
+{{ (M1["EML-pure"].RMSE - M1["EML-pos"].RMSE)|f(1) }} µg m<sup>−3</sup>, more than any change of depth. Second,
+composed exponentials amplify inputs outside the training range. In the gas sensitivity run without input clipping, a
+few weeks of anomalous SO<sub>2</sub> values made the EML-hybrid forecasts of three of five seeds diverge and degraded
+EML-pure, while tree ensembles, whose forecasts are bounded by the training targets, were unaffected. Third, the exact closed forms behind the trained trees have an
+enormous dynamic range. In the positive domain, a one-hot depth-3 tree whose root exponent is itself a nested
+exponential exceeds the clamps for every input; this is why most snapped EML-pos trees reduce to the training mean.</p>
+
+<h3>5.2 Interpretability has a price here</h3>
+<p>The hardening-and-snapping idea of the original work recovers exact formulas from noise-free synthetic data
+{{ cite('odrz') }}. On PM<sub>2.5</sub> it produces short expressions, for example
+<span class="mono">{{ s1.expression }}</span> at 1 h. Short is not the same as interpretable: the clamps of the real
+operator are active in {{ N.h1.formula.clamp_share_test|pct }} of the test hours, and the resulting rule responds weakly
+to the origin concentration, jumps at about {{ profile().first_clamp|f(0) }} µg m<sup>−3</sup> and is constant above
+about {{ profile().plateau|f(0) }} µg m<sup>−3</sup> (Fig. {{ fig("formula") }}). The snapped models are worse than
+persistence at 1 h and keep about {{ (100 * M6["EML-pure (snapped)"].Skill / M6["EML-pure"].Skill)|round|int }}% (6 h) and
+{{ (100 * M24["EML-pure (snapped)"].Skill / M24["EML-pure"].Skill)|round|int }}% (24 h) of the soft tree's skill, without
+a significant gain over persistence. Two factors contribute.
+The soft trees spread their weight over many strongly correlated lag features (Fig. {{ fig("emlw") }}a), so no single
+one-hot choice can reproduce the mixture; and without the straight-through phase, annealing alone left near-tied logits,
+so that most snapped 1-h trees collapsed to the constant e. We did not test the additional penalties of the original
+procedure, so our snapping results apply to the simplified version. Snapping failures of the
+same kind have been reported on synthetic targets, where only part of the trees that fitted well in the soft phase
+survived snapping {{ cite('gupta') }} and the soft selectors often settled in the basin of a wrong formula
+{{ cite('bilar') }}. For readers who need a readable forecast equation, a
+regularised linear model offers directly interpretable coefficients at an accuracy that, in this study, the snapped
+trees do not reach. The original work suggests that operators similar to eml but with better properties
+(non-exponential asymptotics, no domain issues) could make gradient-based symbolic regression practical
+{{ cite('odrz') }}; our observations on clamping and dynamic range point in the same direction. The author of the
+operator has since catalogued EML-type operators and noted that symbolic regression with them in
+neural-network-like architectures is still out of reach {{ cite('odrz2') }}.</p>
+
+<h3>5.3 Lessons for air-quality benchmarks</h3>
+<p>The largest effect in this study is not a model at all: it is the information set. Using pollutant and weather
+values of the target hour instead of the forecast origin more than tripled the apparent skill of ridge regression, and
+for the tree ensembles almost all of the nowcast gain came from hours in which PM<sub>10</sub> was a copy or a fixed
+multiple of PM<sub>2.5</sub>. Such inputs are easy to include by accident, as the earlier draft of this study shows;
+they turn a forecast into an estimation problem {{ cite('kaufman', 'tashman') }}. The same contrast between
+same-hour estimation and forecasting was reported for Beijing, where recent PM<sub>2.5</sub> and same-hour PM<sub>10</sub> together
+explained most of the same-hour accuracy {{ cite('wangdu') }}. Three further details mattered.
+(i) Without a persistence reference, an <i>R</i><sup>2</sup> of {{ M1["Ridge"].R2|f(2) }} sounds strong, but
+persistence alone reaches {{ M1["Persistence"].R2|f(2) }}. (ii) Squared and absolute losses tell different stories at
+1 h; reporting MAE and DM tests on both protects against conclusions driven by a few extreme hours. (iii) Undocumented
+provider processing leaves traces that models can exploit. Here, restricting the evaluation to origins on the 3-hourly grid
+lowered the 1-h skill of every model, detectably for the tree ensembles, the MLP-type models and EML-pure, and on those
+origins no 1-h gain over persistence is significant. The gaseous co-pollutants added no material skill after quality
+control (changes below 0.1 µg m<sup>−3</sup> except for the LSTM and EML-pure, which got worse), which is consistent
+with, but does not prove, an effect of their placeholder values and level shifts. A quality-control step with stated rules
+(Section 2.2) and evaluation subsets that remove such artefacts (Table 9) are inexpensive and should be routine.</p>
+
+<h3>5.4 Limitations</h3>
+<p>The study covers one city, one data provider and one test period of about six months that covers only the second
+half of a pollution season, so absolute accuracies and small differences between the leading models may not transfer.
+The provenance of the data is undocumented: the series behaves like a city-level composite of changing sources, part of
+it is interpolated in time, PM<sub>10</sub> is largely derived from PM<sub>2.5</sub>, and the composite itself changes
+character between February and September 2024, at the end of the training block and in the first half of the
+validation block. The MIT licence is the Kaggle uploader's statement; the upstream provider and its terms are unknown.
+Validation against official or embassy monitors would strengthen the conclusions. The meteorological predictors are the
+provider's values at the origin; between the 3-hourly grid points they are often interpolated towards the next grid
+value and would not be available in real time, which is why we report grid-aligned origins separately. Operational
+systems would use numerical weather forecasts for the target hour, which would help all models at 6 and 24 h, and the
+predictors contain no information on regional transport, fire activity, boundary-layer height or emission events. Models were not refitted on training plus validation data, so their training data end six months before the
+test period. Hyperparameter grids were small, several selected values lie on grid boundaries (XGBoost depth
+{{ hp(1, "XGBoost", "max_depth")[0] }} at 1 h and {{ hp(24, "XGBoost", "max_depth")[0] }} at 24 h, LightGBM
+{{ hp(1, "LightGBM", "num_leaves")[0] }} and {{ hp(24, "LightGBM", "num_leaves")[0] }} leaves), and the MLP and LSTM were
+not tuned, so these models may be under-tuned; EML trees in turn have design choices (input maps, clamps, depth,
+initialisation, temperature schedules) that we explored only partly. Some choices were made after a first evaluation on
+the test block, as listed in Section 3.3. We evaluated EML trees in real arithmetic with clamps, not in the complex
+arithmetic of the original work. Finally, the DM tests in Tables 4 and 5 use seed 0 (only key comparisons were repeated for every seed), and the
+expanding-window folds use one seed each.</p>
+
+<h2>6. Conclusions</h2>
+<p>We evaluated trainable trees of the exp-minus-log operator as forecasting models for hourly PM<sub>2.5</sub> in
+Hanoi, with lagged predictors, documented quality control, control models and statistical tests of every comparison.
+Under squared loss, the hybrid and positive-input EML trees were not significantly less accurate than ridge regression,
+tree ensembles and neural networks, which at 6–24 h improve on persistence by about
+{{ (M6["Random Forest"].Skill*100)|round|int }}–{{ (M24["XGBoost"].Skill*100)|round|int }}% in MSE, and we found no
+robust evidence, across seeds, periods and controls, that they improve on them. At 1 h no model beats persistence
+significantly when forecasts are restricted to origins on the provider's 3-hourly grid. At 1 h the pure EML tree needs
+inputs on the positive domain to be competitive (EML-hybrid does not); in the gas sensitivity run without input
+clipping, three of five EML-hybrid runs diverged; and snapping gives short closed forms that are piecewise because of
+the clamps, less accurate than persistence at 1 h, and keep only part of the soft tree's skill at 6 and 24 h. The benchmark also shows how strongly
+contemporaneous covariates, missing baselines and undocumented data processing can distort conclusions. All code,
+quality-control rules, superseded runs and forecasts are released so that the analysis can be repeated and extended to
+other cities, to complex-valued and deeper EML trees, and to operators with better numerical properties.</p>

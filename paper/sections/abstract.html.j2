@@ -1,0 +1,32 @@
+{% set s1 = snap_best(1) %}{% set g1 = N.h1.grid.dm.sq %}
+<section class="abstract">
+<h2>Abstract</h2>
+<p>A single binary operator, eml(<i>x</i>, <i>y</i>) = exp(<i>x</i>) − ln <i>y</i>, together with the constant 1 and
+complex intermediate values, generates the elementary functions of a scientific calculator, and trees of this operator
+can be trained by gradient descent and snapped to exact formulas. We test whether shallow, real-valued EML trees help to
+forecast hourly PM<sub>2.5</sub> in Hanoi, Vietnam ({{ N.data.first[:4] }}–{{ N.data.last[:4] }}). Every predictor is
+time-stamped at or before the forecast origin, and a documented quality control removes provider artefacts; because
+part of the series was interpolated between 3-hourly grid points after the fact, we also score forecasts issued only at
+grid-aligned origins. Three EML variants (blended with a linear model, pure, and pure on positive inputs) and two
+control models are compared with persistence, linear models, tree ensembles, a multilayer perceptron and an LSTM at
+horizons of 1, 6 and 24 h, using five seeds, block-bootstrap intervals, an expanding-window evaluation and
+Diebold–Mariano tests with Holm adjustment. One hour ahead, the best models improve on persistence (RMSE
+{{ M1["Persistence"].RMSE|f(1) }} µg m<sup>−3</sup>) by only about {{ (M1["EML-hybrid"].Skill*100)|round|int }}% in
+MSE; persistence has the lowest MAE, and on grid-aligned origins no model is significantly better than persistence
+(ridge: <i>p</i> = {{ g1["Ridge"].p|f(2) }}). At 6 and 24 h the leading models gain about
+{{ (M6["Random Forest"].Skill*100)|round|int }}% and {{ (M24["XGBoost"].Skill*100)|round|int }}% over persistence. Under
+squared loss the leading ridge, tree-ensemble, neural-network and EML models do not differ significantly in the full set
+of pairwise tests; in a post hoc comparison with ridge, the EML hybrid's 24-h RMSE is {{ N.h24.vs_ridge["EML-hybrid"].rmse_diff|abs|f(2) }}
+µg m<sup>−3</sup> lower (seed 0; significant for {{ ridge_seeds(24, "EML-hybrid") }} of 5 seeds), but it is not
+significantly better than a hybrid with a small MLP instead of the EML tree. Under absolute loss several leading models
+differ at 1 h. A pure EML tree needs inputs mapped
+to the positive domain of the logarithm to be competitive at 1 h (RMSE {{ M1["EML-pos"].RMSE|f(2) }} versus
+{{ M1["EML-pure"].RMSE|f(2) }}). In a sensitivity run with gaseous covariates and no input clipping, three of five EML-hybrid runs
+diverged when SO<sub>2</sub> left its training range, and the snapped formulas are piecewise because of the clamps and less accurate than persistence at 1 h (best formula:
+RMSE {{ s1.rmse|f(1) }}). Using covariates of the target hour, as an earlier version of this study did, more than
+triples the apparent skill of ridge regression. We found no robust evidence, across seeds, periods and controls, that
+shallow, real-valued EML trees improve on ridge regression or tree ensembles for this series, and contemporaneous
+covariates, provider interpolation and missing baselines can dominate benchmark conclusions.</p>
+<p class="keywords"><b>Keywords:</b> PM<sub>2.5</sub> forecasting; symbolic regression; exp-minus-log operator;
+EML tree; data leakage; Diebold–Mariano test; Hanoi</p>
+</section>

@@ -1,0 +1,45 @@
+{# Table macros. Every number is read from numbers.json. #}
+{% macro tbl_main(M, models, cap) -%}
+{% set present = models | select("in", M) | list %}
+{% set best = present | reject("equalto", "Seasonal naive") | map("extract", M) | map(attribute="RMSE") | min %}
+<p class="tcap">{{ cap }}</p>
+<table class="full">
+<thead><tr><th class="l">โมเดล</th><th class="num">RMSE</th><th class="num">Seed 0 [95% CI]</th><th class="num">MAE</th>
+<th class="num"><i>R</i><sup>2</sup></th><th class="num">Skill</th><th class="num">Bias</th><th class="num">พารามิเตอร์</th>
+<th class="num">เวลา train (วินาที)</th></tr></thead>
+<tbody>
+{% for m in present %}{% set r = M[m] %}
+<tr class="{{ 'eml' if m.startswith('EML') else '' }}{{ ' sep' if m in ('Linear', 'Random Forest', 'MLP', 'Linear (Adam)', 'EML-hybrid') else '' }}">
+<td class="l">{{ m }}</td>
+<td class="num{{ ' best' if r.RMSE == best else '' }}">{{ r|pm("RMSE") }}</td>
+<td class="num">{{ r.RMSE_seed0|f(2) }} [{{ r.RMSE_lo|f(1) }}–{{ r.RMSE_hi|f(1) }}]</td>
+<td class="num">{{ r|pm("MAE") }}</td>
+<td class="num">{{ r.R2|f(3) }}</td>
+<td class="num">{{ r.Skill|f(3) }}</td>
+<td class="num">{{ r.Bias|f(2) }}</td>
+<td class="num">{{ "{:,}".format(EFF_PARAMS[m] if m in EFF_PARAMS else r.params|int) if (m in EFF_PARAMS or (r.params is not none and r.params == r.params)) else "–" }}</td>
+<td class="num">{{ r.seconds|f(1) if r.seconds == r.seconds else "–" }}</td></tr>
+{% endfor %}
+</tbody></table>
+{%- endmacro %}
+
+{% macro tbl_horizons(models) -%}
+<table class="full">
+<thead><tr><th class="l" rowspan="2">โมเดล</th><th colspan="2">h = 1 h</th><th colspan="2">h = 6 h</th><th colspan="2">h = 24 h</th></tr>
+<tr><th class="num">RMSE</th><th class="num">Skill</th><th class="num">RMSE</th><th class="num">Skill</th><th class="num">RMSE</th><th class="num">Skill</th></tr></thead>
+<tbody>
+{% for m in models if m in M1 and m in M6 and m in M24 %}
+<tr class="{{ 'eml' if m.startswith('EML') else '' }}"><td class="l">{{ m }}</td>
+{% for MM in (M1, M6, M24) %}{% set r = MM[m] %}
+{% set best = models | select("in", MM) | reject("equalto", "Seasonal naive") | map("extract", MM) | map(attribute="RMSE") | min %}
+<td class="num{{ ' best' if r.RMSE == best else '' }}">{{ r|pm("RMSE") }}</td><td class="num">{{ r|pm("Skill", 3) }}</td>
+{% endfor %}</tr>
+{% endfor %}
+</tbody></table>
+{%- endmacro %}
+
+{% macro dm_row(dm, a, b) -%}
+{% set k1 = a ~ " vs " ~ b %}{% set k2 = b ~ " vs " ~ a %}
+{% if k1 in dm %}{% set r = dm[k1] %}{% set sgn = 1 %}{% else %}{% set r = dm[k2] %}{% set sgn = -1 %}{% endif %}
+<td class="num">{{ (sgn * r.stat)|f(2) }}</td><td class="num">{{ r.p|pval }}</td><td class="num">{{ r.p_holm|pval }}</td>
+{%- endmacro %}

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Do exp-minus-log (EML) trees help forecast hourly PM2.5? A leakage-aware benchmark in Hanoi</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<h1 class="title">Do exp-minus-log (EML) trees help forecast hourly PM<sub>2.5</sub>? A leakage-aware benchmark in Hanoi</h1>
+<div class="authors">Thanawat Srisopa</div>
+<div class="affil">Siam Express Delivery Co., Ltd. (SXD), 198/1 Maneenoparat Road, Si Phum, Mueang Chiang Mai,
+Chiang Mai 50200, Thailand · Correspondence: thanawat.srisopa.2811@gmail.com</div>
+<div class="meta">Preprint, version 1 · {{ build_date }} · Code and forecasts: https://github.com/TS2811/eml-pm25-hanoi</div>
+
+{% include "sections/abstract.html.j2" %}
+{% include "sections/intro.html.j2" %}
+{% include "sections/methods.html.j2" %}
+{% include "sections/results.html.j2" %}
+{% include "sections/discussion.html.j2" %}
+
+<div class="backmatter">
+<h2>Author contribution</h2>
+<p>The author conceived the study and its research question, namely whether the recently proposed EML operator can
+serve as a trainable forecasting model on real air-quality data. The author also selected the data set and designed
+and implemented the original model and experiment (files <span class="mono">eml_pm25.py</span>,
+<span class="mono">benchmark.py</span> and <span class="mono">make_notebook.py</span> in the repository). The model at
+the centre of this study and the basic layout of the benchmark come from that design: the trainable depth-3 EML tree
+with softmax-weighted node inputs, the real-valued operator with its clamps (Eq. 3), the hybrid blend of the tree with
+a linear model, the lagged, rolling and calendar predictors, the chronological 70/15/15 split, the comparison with
+linear regression, ridge, random forest, XGBoost, LightGBM and an LSTM network, time-series cross-validation,
+Diebold–Mariano tests, and the error metrics RMSE, MAE and <i>R</i><sup>2</sup>. The author decided to revise the study for publication in English and Thai,
+reviewed the code, the results and the text, and takes full responsibility for the content of this publication.</p>
+<h2>Declaration of generative AI and AI-assisted technologies</h2>
+<p>For the revision the author used Claude (Anthropic; model Claude Opus 5.5, accessed through Claude Code in
+November 2026) as an assistant. Claude audited the original implementation and found the information leakage
+described in Section 3.1, the data artefacts described in Section 2.2, and errors in the original cross-validation and
+statistical test. It proposed most of the methodological changes of this revision (forecast horizons, quality-control
+rules, EML-pos, input clipping, snapping and the evaluation design) and implemented them in
+<span class="mono">src/</span> and <span class="mono">tests/</span>: quality control, leakage-free predictors, a
+vectorised EML tree with hardening and snapping, the persistence, seasonal naive, MLP and sequence LSTM baselines,
+control models, corrected Diebold–Mariano tests with Holm adjustment, bootstrap intervals, figures and unit tests.
+Claude also wrote the analysis and manuscript-generation scripts, ran the experiments, and drafted the manuscript. AI tools are not listed as authors.</p>
+<h2>Data availability</h2>
+<p>The hourly records are the public Kaggle dataset <i>AQI in Hanoi 2022-2025</i> by D. D. Phung
+(https://www.kaggle.com/datasets/phungdinhdat/aqi-in-hanoi-2022-2025, Version 1, released 31 July 2025, downloaded on
+8 May 2026), published under the MIT licence. The dataset card does not describe how the values were produced. The quality-control rules, all model forecasts on the test period, and the file
+<span class="mono">outputs/analysis/numbers.json</span>, from which the tables and almost all numbers in the text are
+generated (a few descriptive data facts in Section 2.2 come directly from the raw files), are released with the code.</p>
+<h2>Code availability</h2>
+<p>All code is available at https://github.com/TS2811/eml-pm25-hanoi. The script
+<span class="mono">scripts/run_all.sh</span> reruns every experiment, <span class="mono">python -m src.analyze</span>
+rebuilds all tables and figures, and <span class="mono">paper/make_paper.py</span> renders this manuscript directly from
+the stored results. Software: Python 3.12, NumPy, pandas, SciPy, scikit-learn {{ cite('sklearn') }}, XGBoost,
+LightGBM, PyTorch {{ cite('pytorch') }} and SymPy.</p>
+<h2>Funding</h2>
+<p>This research received no specific grant from any funding agency.</p>
+<h2>Competing interests</h2>
+<p>The author declares no competing interests. This study was carried out independently of the author's
+employment.</p>
+</div>
+
+<h2>References</h2>
+<ol class="refs">
+{{ bibliography() }}
+</ol>
+</main>
+</body>
+</html>

@@ -1,0 +1,14 @@
+[forecast h=6 main] Linear (Adam)                seed=0 val RMSE= 25.504 (  13.2s)
+[forecast h=6 main] Linear (Adam)                seed=1 val RMSE= 25.496 (   9.3s)
+[forecast h=6 main] Linear (Adam)                seed=2 val RMSE= 25.525 (   9.9s)
+[forecast h=6 main] Linear (Adam)                seed=3 val RMSE= 25.472 (   9.9s)
+[forecast h=6 main] Linear (Adam)                seed=4 val RMSE= 25.505 (   8.4s)
+C:\Users\thana\OneDrive\Desktop\New folder\EML\src\eml.py:228: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:837.)
+  info["blend_alpha"] = float(torch.sigmoid(model.blend))
+[forecast h=6 main] MLP-hybrid                   seed=0 val RMSE= 24.206 (   8.9s)
+[forecast h=6 main] MLP-hybrid                   seed=1 val RMSE= 24.174 (  11.1s)
+[forecast h=6 main] MLP-hybrid                   seed=2 val RMSE= 24.172 (   8.9s)
+[forecast h=6 main] MLP-hybrid                   seed=3 val RMSE= 24.144 (   8.4s)
+[forecast h=6 main] MLP-hybrid                   seed=4 val RMSE= 23.918 (   9.2s)
+saved -> C:\Users\thana\OneDrive\Desktop\New folder\EML\outputs\forecast_h6_ctrl

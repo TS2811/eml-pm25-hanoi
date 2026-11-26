@@ -1,0 +1,354 @@
+[
+ {
+  "check": "resolution",
+  "problems": [
+   {
+    "location": "Sec. 3.1 para 2 and Sec. 4.1 para 1 (methods.html.j2 l.100, results.html.j2 l.12; value from src/analyze.py l.703-719 'nowcast_revealing_share_test'); also Sec. 2.2 last sentence of 'Structure of the records'",
+    "quote": "in 57% of the test hours the PM10 value is PM2.5 itself or PM2.5/0.8, so in the nowcast setting it reveals the target  /  For the tree ensembles and the LSTM the nowcast gain comes almost entirely from the 57% of test hours in which PM10 is PM2.5 itself or PM2.5/0.8",
+    "problem": "Wrong number, and it contradicts Sec. 2.2 (test block: 31% PM2.5/0.8 plus 8.3% equal, about 39%). analyze.py computes `revealing.mean()` over all h = 1 rows (training, validation and test: 29,799 rows) rather than over the test rows. Recomputed with the same rule: test 39.1% (1,750 of 4,470), training 64.6%, validation 37.4%, all rows 56.7%. The RMSE split in 4.1 (RF 10.7 vs 21.7, persistence 20.3) uses the correct test subset, so only the share is wrong. Two smaller points in the same passages: (a) nowcast_by_revealing was computed only for persistence, ridge, RF, LSTM and EML-hybrid, so nothing supports the claim for 'the tree ensembles' (XGBoost and LightGBM); (b) Sec. 2.2 says 'the share of filled values differs between the training (62% derived) and test blocks (31%)', but those figures count only the /0.8 pattern, although the previous sentence defines filled values as both patterns (64% vs 39%). This finding's requested fix (airquality-pm10-derived-from-pm25) was therefore applied with the wrong number.",
+    "fix": "Restrict the share to the test rows in analyze.py: `float(revealing[ds1['part'] == 'test'].mean())`. Then 3.1 reads 'in 39% of the test hours (1,750 of 4,470) the PM10 value is PM2.5 itself or PM2.5/0.8'. In 4.1, write 'For the random forest and the LSTM the nowcast gain comes almost entirely from the 39% of test hours … (random forest RMSE 10.7 on them vs 21.7 elsewhere; LSTM 10.8 vs 19.9; persistence 20.3 elsewhere)', or compute the split for XGBoost and LightGBM before naming 'the tree ensembles'. In 2.2, write 'differs between the training (62% PM2.5/0.8 plus 2% identical) and test blocks (31% plus 8%)'.",
+    "severity": "major"
+   },
+   {
+    "location": "Sec. 5.1 para 2; Sec. 6 sentence 2; Sec. 4.2 para 1 ('EML-pos ... is in the leading group')",
+    "quote": "As a soft, trainable circuit, an EML tree reaches the accuracy of ridge regression and of tree ensembles at every horizon, provided its inputs live in the logarithm's natural domain (EML-pos)  /  Shallow, real-valued EML trees reach the accuracy of ridge regression, tree ensembles and neural networks",
+    "problem": "Unresolved part of stats-equivalence-inferred-from-nonsignificance. Discussion and Conclusions still infer equal accuracy from non-rejection, which contradicts Sec. 3.6 ('Failure to reject equal accuracy is not evidence of equal accuracy'). The claim also holds only under squared loss. Under absolute loss at 1 h, EML-pos is significantly worse than Ridge (DM -3.94, pHolm 0.0049), OLS (0.014), EML-hybrid (0.0069), Linear (Adam) (0.0013) and LightGBM (0.022) in the 120-pair family (numbers.json h1.dm_abs). It is also significantly worse than persistence (DM 4.24, pHolm 0.001). 'Leading group' is still undefined.",
+    "fix": "5.1: 'As a soft, trainable circuit, an EML tree is not significantly less accurate under squared loss than ridge regression and the tree ensembles at any horizon, provided its inputs are mapped to [1, 2] (EML-pos) or, at 6 and 24 h, even without that. Under absolute loss at 1 h, however, EML-pos is significantly worse than ridge, OLS, EML-hybrid and LightGBM (pHolm 0.005–0.022), and non-significance does not establish equal accuracy.' 6: 'Shallow, real-valued EML trees were not significantly less accurate under squared loss than ridge regression, tree ensembles and neural networks…'. 4.2: replace 'is in the leading group' with 'has an RMSE within 0.24 µg m−3 of the best model'.",
+    "severity": "major"
+   },
+   {
+    "location": "Abstract (sentence on input clipping); Sec. 6 sentence 4",
+    "quote": "Without input clipping, EML forecasts diverge on covariates outside the training range,  /  diverge on unclipped inputs outside the training range",
+    "problem": "Unresolved part of stats-clipping-justified-by-test-data-and-divergence-overclaim. The abstract and Conclusions still turn a seed-dependent result from one sensitivity run into a general property of 'EML forecasts'. In the gas run without clipping, only EML-hybrid diverged, and only for 3 of 5 seeds (RMSE 36.35, 35.20, 29.57; the other two are 20.59 and 20.60). EML-pure merely degraded (25.53 vs 23.64). EML-pos was never run without clipping, because its [1, 2] map clips by construction. No no-clip run exists for the main predictor set. Sec. 4.5 and 5.1 state this correctly; the abstract and Sec. 6 do not.",
+    "fix": "Abstract: 'In a sensitivity run that adds gaseous covariates, removing input clipping made three of five EML-hybrid runs diverge when SO2 left its training range (96 test hours) and degraded EML-pure (RMSE 25.5 vs 23.6).' Sec. 6: '…in the gas sensitivity run without input clipping, three of five EML-hybrid runs diverged…'. Add to 3.5 or 3.3: 'The [1, 2] map of EML-pos clips inputs to the training range by construction, so EML-pos was not run without clipping, and no no-clip run of the main predictor set was made.'",
+    "severity": "major"
+   },
+   {
+    "location": "Sec. 6 sentence 4 (discussion.html.j2, Conclusions)",
+    "quote": "and give short closed forms that are piecewise because of the clamps and less accurate than persistence.",
+    "problem": "False at 6 and 24 h (unresolved numbers-03 in Sec. 6, reworded wrongly in the revision). Snapped EML-pure beats persistence there: five-seed mean RMSE 35.29 vs 37.09 at 6 h and 37.66 vs 41.86 at 24 h (skill 0.091 and 0.189, Table 3). The Table 7 formulas give 32.53 vs 37.09 and 36.71 vs 41.86. The abstract and Sec. 4.4 restrict the claim to 1 h correctly.",
+    "fix": "'…and give short closed forms that are piecewise because of the clamps, less accurate than persistence at 1 h, and keep only about a quarter (6 h) and a half (24 h) of the soft tree's skill.'",
+    "severity": "minor"
+   },
+   {
+    "location": "Sec. 6 sentence 4",
+    "quote": "EML trees need inputs on the positive domain to be competitive at 1 h,",
+    "problem": "Unresolved part of numbers-01. The statement covers all EML trees, but EML-hybrid on standardised inputs has the lowest mean 1-h RMSE of all models (20.29 ± 0.02, Table 2). The requirement holds only for the pure tree (EML-pure 22.65 vs EML-pos 20.53), as the abstract and 5.1 now say.",
+    "fix": "'At 1 h the pure EML tree needs inputs on the positive domain to be competitive (EML-hybrid does not, and at 6 and 24 h the input map makes no significant difference); …'",
+    "severity": "minor"
+   },
+   {
+    "location": "Sec. 5.4 Limitations; Sec. 2.2 interpolation sentence",
+    "quote": "Meteorological predictors are observations at the origin;",
+    "problem": "Unresolved parts of airquality-interpolated-values-not-available-at-origin and airquality-limitations-incomplete. The meteorological covariates and PM10 show the same 3-hourly interpolation as PM2.5. In the review evidence, the share of hours at the midpoint of their neighbours is 0.28/0.35/0.45/0.18/0.27 for temperature/RH/wind/pressure/clouds at non-grid UTC hours, against about 0.07 at grid hours. So origin values are often not real-time observations. Sec. 2.2 still describes the interpolation for PM2.5 only. 5.4 also still leaves out two items from the limitations finding: the licence is the Kaggle uploader's statement, with the upstream provider and its terms unknown; and there are no predictors for regional transport, fire activity, boundary-layer height or emission events.",
+    "fix": "5.4: replace with 'Meteorological predictors are the provider's values at the origin. Between the 3-hourly grid points they are often interpolated towards the next grid value and would not be available in real time, which is why Table 9 and Section 4.3 report grid-aligned origins separately.' 2.2, after the interpolation sentence: 'The same 3-hourly structure is present in temperature, humidity, wind speed, pressure, cloud cover and PM10.' 5.4, add: 'The MIT licence is the Kaggle uploader's statement; the upstream provider and its terms are unknown. The predictors contain no information on regional transport, fire activity, boundary-layer height or emission events such as Lunar New Year.'",
+    "severity": "minor"
+   },
+   {
+    "location": "Sec. 4.5 'Expanding-window evaluation', last sentence",
+    "quote": "The small margin of EML-hybrid on the main test block therefore does not generalise across periods; the early folds, which train on less than a year of data, are particularly unfavourable to the EML trees.",
+    "problem": "Unresolved part of stats-expanding-window-misdescribed. Only fold 1 trains on less than a year: 4,221 + 745 = 4,966 h, 2022-01-14 to 2022-08-11. Fold 2 trains on 8,443 + 1,490 = 9,933 h, about 14 months (numbers.json cv_h1.folds). The generalisation claim also rests on single-seed point estimates with no per-fold test, and the qualifier the finding asked for is missing from 4.5.",
+    "fix": "'…the first fold, which trains on about seven months of data, is particularly unfavourable to the EML trees. With one seed per fold and no per-fold tests these results are descriptive, and fold 5 contains the main test period, so they do not show that the EML-hybrid margin generalises.'",
+    "severity": "minor"
+   },
+   {
+    "location": "Fig. 3(d) (figures/fig2_eml.svg); Sec. 3.5 'Training, hardening and snapping'",
+    "quote": "anneal τ: 1 → 0.02, then w ← one-hot(argmax θ)",
+    "problem": "Unresolved part of eml-postprocessing-misattributed. The figure still shows anneal-then-argmax with no straight-through phase, although Methods describe a three-step procedure that includes it. Methods now call the procedure 'related', but they do not say that the original's Gumbel–Softmax and its entropy and binarisation penalties were left out. Those penalties exist to prevent near-tied weights, and Sec. 5.2 blames the snapping failure on 'near-tied logits'. src/eml.py has no penalty term.",
+    "fix": "Fig. 3(d): 'anneal τ: 1 → 0.02; straight-through epochs with one-hot forward pass; then w ← one-hot(argmax θ); s and c refitted by least squares'. In 3.5, after 'We use a related three-step procedure', add 'Unlike [15], we use a plain softmax without Gumbel noise and without the entropy and binarisation penalties that the original uses to obtain clean snapping.' In 5.2, add 'We did not test those penalties, so our snapping results apply to the simplified procedure.'",
+    "severity": "minor"
+   },
+   {
+    "location": "Sec. 4.3 'Comparisons with ridge regression'; Sec. 5.1 para 2",
+    "quote": "so differences of this size can arise from the training procedure alone.",
+    "problem": "New problem: this contradicts the paper's own 24-h result. At 24 h, Linear (Adam) is +0.03 [−0.17, 0.23] relative to ridge, while EML-hybrid is −0.40. EML-hybrid is significantly better than Linear (Adam) even in the 120-pair family, a result Sec. 4.3 itself lists (numbers.json h24.dm 'Linear (Adam) vs EML-hybrid' DM 3.49, pHolm 0.034; absolute loss pHolm 0.048). The training procedure explains the 1- and 6-h differences, not the only significant one. 5.1 also says the gain is 'similar in size' to MLP-hybrid's, but on five-seed means EML-hybrid gains 0.36 and MLP-hybrid 0.22 µg m−3. What supports 'no evidence of a better correction' is that EML-hybrid vs MLP-hybrid is not significant (DM 0.15, p = 0.88).",
+    "fix": "'At 1 and 6 h, training the linear branch alone with the EML loop (Linear (Adam)) gives differences of similar size (−0.02 and −0.13 µg m−3). At 24 h it does not (+0.03), and EML-hybrid is significantly better than Linear (Adam) (DM = 3.49, pHolm = 0.034, all pairs), so the 24-h gain comes from the nonlinear branch. A small MLP branch gives a gain of the same sign (seed 0: −0.36; five-seed mean −0.22 vs −0.36 for EML-hybrid), and EML-hybrid and MLP-hybrid do not differ significantly (DM = 0.15, p = 0.88).' In 5.1, replace 'is similar in size to' with 'is not significantly larger than'.",
+    "severity": "minor"
+   },
+   {
+    "location": "Sec. 3.6 family (c); Table 5 caption; Sec. 4.3; Abstract ('except for a small 24-h advantage of the EML hybrid over ridge')",
+    "quote": "(c) a small confirmatory family that compares each EML variant and each control with ridge regression",
+    "problem": "New problem. Sec. 3.3 (iii) says this family was added after an internal review. That review had already reported the 24-h EML-hybrid vs ridge result (raw p = 0.0034, bootstrap interval excluding zero) that the family now declares significant (pHolm 0.017). A family chosen after its outcome was seen is not confirmatory. In the family defined beforehand (all pairs), the same comparison has pHolm 0.229 (Table 4). The abstract's only positive exception rests on this post hoc family.",
+    "fix": "Rename it 'a focused family (defined after a first review, see Section 3.3)' in 3.6, Table 5 and 4.3. In the abstract write '…except for a small 24-h advantage of the EML hybrid over ridge (0.40 µg m−3 lower RMSE; significant in a five-test family defined after a first review, pHolm = 0.017, but not among all pairwise comparisons, pHolm = 0.23)…'.",
+    "severity": "minor"
+   },
+   {
+    "location": "Sec. 2.2 'Gaseous co-pollutants', last sentences",
+    "quote": "at the forecast origin it carries little information beyond the PM2.5 lags",
+    "problem": "New unsupported claim. No run without PM10 exists, and the stored importances point the other way. PM10 is the second most important predictor for the random forest (0.199, after pm25_o0 0.323) and XGBoost (0.179) at h = 1, and third for LightGBM by split count (numbers.json h1.importance; feature index 6 = PM10). Its derived share also changes between training (62% /0.8) and test (31%).",
+    "fix": "Delete the clause, or replace it with 'PM10 is kept because it is part of the earlier draft's feature set and is needed to reproduce its nowcast setting; the tree ensembles rely on it heavily (second-largest importance), and a run without PM10 was not made.' Better: add a met-only or PM10-masked sensitivity run.",
+    "severity": "minor"
+   },
+   {
+    "location": "Table 7 caption and Sec. 4.4 (clamp shares 22%/62%/78%); src/analyze.py eval_expression l.299",
+    "quote": "Clamp: share of test hours in which at least one clamp of Eq. (3) is active.",
+    "problem": "New mislabel. The computed share also counts the ±50 root-output clip (`hit |= np.abs(out) > OUT_MAX`), which is not part of Eq. (3). At 24 h this raises the share from about 73% (Eq. (3) clamps only, 72.7% in the review evidence) to the printed 78%; the output clip binds in 15.6% of 24-h test hours.",
+    "fix": "Caption: 'Clamp: share of test hours in which at least one clamp of Eq. (3) or the ±50 output clip is active.' Use the same wording in 4.4 ('a clamp or the output clip is active in …').",
+    "severity": "minor"
+   },
+   {
+    "location": "Table 2 'Params' column (EML-pure (snapped), EML-pos (snapped), EML-pure, EML-pos, EML-hybrid); Sec. 3.4 controls",
+    "quote": "a snapped tree has only the two read-out parameters",
+    "problem": "Unresolved part of numbers-20. Sec. 3.5 now gives 330 effective parameters and 2 for a snapped tree, but Table 2 still prints 338 for EML-pure, EML-pos and both snapped rows, and 362 for EML-hybrid. Sec. 3.4 matches MLP-hybrid (361) against 'EML-hybrid 362', but on the same effective basis EML-hybrid has 354 (330 + 23 + 1).",
+    "fix": "In Table 2, print 330 for EML-pure and EML-pos, 2 (plus fixed expression) for the snapped rows, and 354 for EML-hybrid, or add a footnote that the stored counts include 8 masked leaf logits and that snapped trees fit only s and c. In 3.4, write '361 parameters against 354 effective (362 stored) for EML-hybrid'.",
+    "severity": "minor"
+   },
+   {
+    "location": "Data availability statement (template.html.j2 l.40)",
+    "quote": "and every number reported in this paper (outputs/analysis/numbers.json) are released with the code.",
+    "problem": "Unresolved part of numbers-24. Several reported numbers are still typed into the templates and are not in numbers.json: '59%' (methods l.200), '66.67 versus 72.33', 'up to a factor of four', '1103', 'runs of up to 40 h', 'AQI = 500', 'below 80', 'tenfold', and 'hour-to-hour jumps above 300'. The statement is therefore not literally true.",
+    "fix": "Either store these values in numbers.json (analyze.py) and template them, or write '…and the numbers.json file from which the tables and most numbers in the text are generated (a few descriptive data facts in Section 2.2 come from the quality-control script)'.",
+    "severity": "minor"
+   }
+  ],
+  "unresolved_findings": [
+   "airquality-pm10-derived-from-pm25: The requested test-hour share was implemented with a bug: Sec. 3.1 and 4.1 say 57%, but the test share is 39.1% (1,750/4,470); 57% is the share over all h = 1 rows (analyze.py l.719), and it contradicts Sec. 2.2.",
+   "stats-equivalence-inferred-from-nonsignificance: Sec. 5.1 and 6 still say EML trees 'reach the accuracy of' ridge and tree ensembles, inferring equivalence from non-rejection, and Sec. 4.2 places EML-pos 'in the leading group' although under absolute loss it is significantly worse than ridge, OLS, EML-hybrid and LightGBM at 1 h.",
+   "stats-clipping-justified-by-test-data-and-divergence-overclaim: The abstract ('EML forecasts diverge') and Sec. 6 still generalise a 3-of-5-seed EML-hybrid result from the gas sensitivity run, and EML-pos's built-in clipping and the missing main-set no-clip run are not stated.",
+   "airquality-interpolated-values-not-available-at-origin: Sec. 5.4 still says 'Meteorological predictors are observations at the origin', and Sec. 2.2 does not say that the covariates and PM10 share the 3-hourly interpolation.",
+   "airquality-limitations-incomplete: Sec. 5.4 keeps the inaccurate 'observations at the origin' sentence and still omits the upstream-licence caveat and the missing transport, fire, boundary-layer and emission-event predictors.",
+   "numbers-01: Sec. 6 still says 'EML trees need inputs on the positive domain to be competitive at 1 h', although EML-hybrid on standardised inputs is the best 1-h model; the requirement holds only for the pure tree.",
+   "numbers-03: Sec. 6 now calls the snapped closed forms 'less accurate than persistence' without restricting this to 1 h, which is false at 6 and 24 h (35.29 vs 37.09; 37.66 vs 41.86).",
+   "stats-expanding-window-misdescribed: Sec. 4.5 still says 'the early folds ... train on less than a year of data' (only fold 1 does; fold 2 trains on about 14 months), and the 'does not generalise' conclusion lacks the single-seed, no-test qualifier.",
+   "eml-postprocessing-misattributed: Fig. 3(d) still omits the straight-through phase, and the text does not say that the original's Gumbel–Softmax and entropy/binarisation penalties were left out, although Sec. 5.2 blames near-tied logits.",
+   "numbers-20: Table 2 still lists 338 parameters for both snapped trees (and 338/362 for the soft EML models), contradicting Sec. 3.5 ('330 effective'; 'only the two read-out parameters').",
+   "numbers-24: The Data availability statement still claims every reported number is in numbers.json, while several Sec. 2.2 and 3.5 figures (59%, 66.67/72.33, 1103, 40 h, AQI 500, tenfold) are hard-coded in the templates."
+  ]
+ },
+ {
+  "check": "numbers",
+  "problems": [
+   {
+    "location": "Section 3.1 (nowcast setting) and Section 4.1, first paragraph",
+    "quote": "57% of the test hours the PM10 value is PM2.5 itself or",
+    "problem": "The 57% figure is not a test-block share. src/analyze.py (around line 703) computes `revealing` over all ds1[\"times\"], which covers train, validation and test together, and stores its mean as `nowcast_revealing_share_test` = 0.567. Recomputing the same mask (|PM10−PM2.5|<1e-9 or |PM10−PM2.5/0.8|≤0.06 on QC'd data) on the test rows of forecast_h1/nowcast_h1 gives 0.3915. By block: train 0.646, validation 0.374, test 0.391, all 0.567. This agrees with Section 2.2 (test block 31% derived plus 8.3% equal, about 39%). The random-forest RMSEs of 10.7 and 21.7 that follow were computed on the test mask and are correct, but they belong to 39% and 61% of the hours. Section 4.1 repeats the error: \"comes almost entirely from the 57% of test hours\".",
+    "fix": "Replace 57% with 39% in both places (e.g. \"in 39% of the test hours the PM10 value is PM2.5 itself or PM2.5/0.8\"), and compute nowcast_revealing_share_test on test rows only (ds1[\"part\"]==\"test\").",
+    "severity": "major"
+   },
+   {
+    "location": "Section 4.4, 'Input domain and depth'; also Discussion 5.1",
+    "quote": "At 6 and 24 h EML-pure is already in the leading",
+    "problem": "At 6 h this is false. EML-pure's mean RMSE of 30.78 ranks 11th of the 12 soft models; only LSTM (30.92) is worse. That is 0.69 above Random Forest (30.09) and 0.58 above the 6-h leading group that Section 4.2 defines (RF, XGBoost, EML-pos, EML-hybrid: 30.09–30.20, within 0.11). EML-pos lowers the 6-h RMSE by 0.62 (30.78 to 30.16), so \"EML-pos changes little\" does not hold at 6 h either. Both statements hold only at 24 h (EML-pure 33.18, 3rd; EML-pos 33.18). The DM test of EML-pure vs RF at 6 h is not significant (DM 1.33, p = 0.185), but that does not make EML-pure a leading model. Discussion 5.1 repeats the claim: \"an EML tree reaches the accuracy of ridge regression and of tree ensembles at every horizon, provided ... (EML-pos) or, at 6 and 24 h, even without that\".",
+    "fix": "\"At 24 h EML-pure is already in the leading group (33.18) and EML-pos changes little; at 6 h EML-pure (30.78) is close to ridge (30.56) but about 0.7 µg m−3 behind the leading group, and EML-pos (30.16) closes that gap.\" In 5.1, change \"or, at 6 and 24 h, even without that\" to \"or, at 24 h, even without that\".",
+    "severity": "major"
+   },
+   {
+    "location": "Abstract; Section 4.3 'Comparisons with ridge regression' (Linear (Adam) sentence)",
+    "quote": "except for a small 24-h advantage of the EML hybrid over ridge",
+    "problem": "The abstract names one exception, but the significance statements mix families and leave out a result of the same size. EML-hybrid's 24-h advantage over ridge is significant only in the confirmatory family (Table 5, p_Holm = 0.017). In the full pairwise family it is not (Table 4: p_Holm = 0.229); there EML-hybrid is significantly better than OLS (p_Holm = 0.021) and Linear (Adam) (p_Holm = 0.034) at 24 h. In the same confirmatory family, Linear (Adam) also beats ridge at 6 h (ΔRMSE −0.13 [−0.20, −0.06], p_Holm = 0.005, Table 5). That is the only significant 6-h entry, yet neither the abstract nor Section 4.3 (\"changes the RMSE relative to ridge by −0.02, −0.13 and 0.03 µg m−3\") says it is significant.",
+    "fix": "Abstract, e.g.: \"...do not differ significantly under squared loss; in a confirmatory comparison with ridge only small advantages are significant (EML-hybrid at 24 h, 0.40 µg m−3; the Adam-trained linear control at 6 h, 0.13 µg m−3)...\". In 4.3, add \"(significant at 6 h, adjusted p = 0.005)\" after the Linear (Adam) differences.",
+    "severity": "minor"
+   },
+   {
+    "location": "Section 4.2, first paragraph",
+    "quote": "is in the leading group (20.53 ± 0.01)",
+    "problem": "Two sentences earlier the paper defines the 1-h leading group as EML-hybrid, Linear (Adam), RF and Ridge (20.29–20.37, within 0.07). EML-pos is 7th of the 12 soft models, 0.24 above EML-hybrid, with Linear (20.39) and LSTM (20.44) between them.",
+    "fix": "\"(EML-pos) is close to the leading group (20.53 ± 0.01, 0.24 µg m−3 above EML-hybrid) and is the most stable across seeds.\"",
+    "severity": "minor"
+   },
+   {
+    "location": "Section 4.2, paragraph after Table 2",
+    "quote": "All learned models under-predict slightly on average (negative bias).",
+    "problem": "The negative sign is right for every learned model, but \"slightly\" does not fit the snapped trees. EML-pos (snapped) has bias −12.13, −11.85 and −13.11 µg m−3 at 1, 6 and 24 h; EML-pure (snapped) −2.86, −7.17 and −7.64. Among the soft models the bias reaches −4.71 (LSTM, 24 h).",
+    "fix": "\"All learned models have a negative mean bias (soft models −0.1 to −4.7 µg m−3; snapped trees up to −13 µg m−3).\" Alternatively, restrict the sentence to the soft models.",
+    "severity": "minor"
+   },
+   {
+    "location": "Section 4.3, end of 'Comparisons with ridge regression'",
+    "quote": "2, 3, 4 at 6 h and 0 at 24 h",
+    "problem": "The helper output is rendered with join(\", \") instead of the `human` filter, so the sentence reads \"for seeds 2, 3, 4 at 6 h and 0 at 24 h\". The list is missing its \"and\", and the bare \"0\" reads as a count, not a seed. The values are correct: seed_holm 'EML-hybrid vs Linear' has p_Holm < 0.05 for seeds 2, 3, 4 at 6 h (0.036, 0.0007, 0.0045) and seed 0 at 24 h (0.021), all with negative stat. Note that seeds_sig() ignores the sign of the statistic.",
+    "fix": "\"...significantly better than OLS for seeds 2, 3 and 4 at 6 h and for seed 0 at 24 h...\". Use |human in the template and check r[\"stat\"] < 0 in seeds_sig.",
+    "severity": "minor"
+   },
+   {
+    "location": "Section 4.4 'Closed-form expressions'; Discussion 5.2",
+    "quote": "about a quarter and a half of the soft tree's skill",
+    "problem": "At 6 h the snapped/soft skill ratio is 0.0908/0.3112 = 0.29, closer to 30% than to a quarter. At 24 h it is 0.1894/0.3715 = 0.51, which is fine. Discussion 5.2 repeats the wording: \"keep about a quarter (6 h) and a half (24 h)\".",
+    "fix": "\"about 30% and half of the soft tree's skill\" in both places.",
+    "severity": "minor"
+   },
+   {
+    "location": "Section 4.5 'Interpolated hours...'; Discussion 5.3 (iii)",
+    "quote": "1-h skill of every learned model, the tree ensembles most",
+    "problem": "Table 9 does not show the tree ensembles losing the most skill. The 1-h drops (All minus Grid, seed 0) are: XGBoost 0.233, EML-pure 0.216, LightGBM 0.208, MLP-hybrid 0.171, Random Forest 0.158, MLP 0.125, LSTM 0.088, EML-pos 0.051, linear models 0.03–0.04. EML-pos (snapped) drops 0.505. EML-pure loses more than LightGBM and RF, and MLP-hybrid more than RF. Discussion 5.3 repeats the claim: \"most of all that of the tree ensembles\".",
+    "fix": "\"...inflates the 1-h skill of every learned model, the nonlinear models most (XGBoost, EML-pure and LightGBM lose 0.21–0.23) and the linear models least (0.03–0.04)\". Adjust 5.3 the same way.",
+    "severity": "minor"
+   },
+   {
+    "location": "Section 4.5 'Interpolated hours...'",
+    "quote": "Random Forest, XGBoost, LightGBM, MLP, MLP-hybrid and EML-pure fall below persistence",
+    "problem": "EML-pure does not \"fall\" below persistence on the grid subset; it is already below on the full block (Table 9 All −0.152, Grid −0.368). The template's neg_grid list mixes models that cross zero with one that was already negative.",
+    "fix": "\"Random Forest, XGBoost, LightGBM, MLP and MLP-hybrid fall below persistence, EML-pure falls further (−0.152 to −0.368), and ...\"",
+    "severity": "minor"
+   },
+   {
+    "location": "Section 4.4 'Input domain and depth' (Fig. 6b)",
+    "quote": "The validation loss converges within about 100–200 epochs",
+    "problem": "The val_curve in outputs/forecast_h1/meta.json reaches its minimum at epochs 41, 93, 58, 95 and 167 for EML-pure seeds 0–4, and 88, 66, 79, 61 and 66 for EML-hybrid. Runs stop (patience 25) after 66–192 epochs, and EML-hybrid is within 1% of its minimum by epoch 29–40. Most runs converge well before 100 epochs.",
+    "fix": "\"The validation loss reaches its minimum within about 40–170 epochs (EML-hybrid 60–90; Fig. 6b).\"",
+    "severity": "minor"
+   },
+   {
+    "location": "Section 2.2 'Structure of the records'",
+    "quote": "February to September 2024 fractions with denominators up to 12 dominate",
+    "problem": "Per pm25_integer_share_by_month, the integer share is 0.20–0.34 from February to July and in September 2024, but 0.519 in August 2024, where integers are still the majority.",
+    "fix": "\"from February to September 2024 (except August) fractions with denominators up to 12 dominate\", or quote the range \"integer share 20–34% in most of these months\".",
+    "severity": "minor"
+   },
+   {
+    "location": "Discussion 5.4",
+    "quote": "character between February and September 2024, at the end of the training block",
+    "problem": "The training block ends 2024-06-16 (split_bounds[0]). February–September 2024 therefore covers the last ~4.5 months of training and ~3.5 months of the validation block, as Section 2.2 itself says (\"covers the end of the training block and about half of the validation block\").",
+    "fix": "\"...between February and September 2024, at the end of the training block and in the first half of the validation block.\"",
+    "severity": "minor"
+   },
+   {
+    "location": "Discussion 5.4, last sentence",
+    "quote": "Finally, the DM tests use one seed and the expanding-window folds one seed each.",
+    "problem": "This contradicts Section 3.6 (\"for the key pairs we repeat the full pairwise family for every seed\") and Section 4.3, which reports per-seed Holm results (numbers.json seed_holm covers 7 pairs × 5 seeds).",
+    "fix": "\"Finally, the DM tests in Tables 4 and 5 use seed 0 (only key pairs were repeated for all seeds), and the expanding-window folds use one seed each.\"",
+    "severity": "minor"
+   },
+   {
+    "location": "Discussion 5.3 (iii)",
+    "quote": "The gaseous co-pollutants added no skill after quality control",
+    "problem": "Section 4.5 and metrics_forecast_h1_allcov.csv show that adding the gases slightly lowers the RMSE of XGBoost (20.87 to 20.81) and LightGBM (20.55 to 20.52) and raises it for most other models. \"No skill\" is stronger than the data.",
+    "fix": "\"added no material skill after quality control (changes below 0.1 µg m−3 except for LSTM and EML-pure, which got worse)\".",
+    "severity": "minor"
+   },
+   {
+    "location": "Table 2 caption; Table 9 caption; Section 4.3",
+    "quote": "Test results at h = 1 h (4470 hours",
+    "problem": "Number formatting is inconsistent. Section 3.3 prints \"4,470 h\" and \"20,859 hours\", while the Table 2 caption prints \"4470 hours\" and the Table 9 caption and Section 4.3 print \"1490\" without thousands separators. \"h = 1 h\" is also redundant.",
+    "fix": "Format with \"{:,}\" in the template (\"4,470 hours\", \"1,490\") and write \"Test results at h = 1 (4,470 hours, ...\".",
+    "severity": "minor"
+   }
+  ],
+  "unresolved_findings": [
+   "Not verifiable from numbers.json/preds: Fig. 6a description (diffuse mixtures, sharp choice of latest PM2.5), Fig. 10 'delay of about one hour', Hanoi inversion seasons (ref. Hien et al.), and the earlier-draft claim 'statistically indistinguishable from XGBoost'.",
+   "Checked and consistent (no issue): all Table 1–9 values vs numbers.json/CSVs (CSV vs JSON max diff ~1e-14; seed-mean RMSE/skill/bias recomputed from preds.npz match exactly); helper lists better_than / not-better / abs-worse / grid_sig / soft_pairs_sig at 1, 6, 24 h; '|DM| ≥ 6.5'; collapse 25 of 45; QC counts; duplicate timestamps (5, Dec-2024 PM2.5 66.67 vs 72.33, met identical); 59% non-positive standardised training values (0.588); spike max 457 and jumps > 300; SO2 above training max in 96 hours, 21 Apr–3 May 2025; CV ranks and fold statements; fold 3 most volatile (s.d. 58.5); formula profile 35/55/83/62→98/197/229; original-paper recovery rates (100%, ~25%, <1%) and node counts (x+y K=19, x·y K=17 > 7 nodes)."
+  ]
+ },
+ {
+  "check": "stats",
+  "problems": [
+   {
+    "location": "Section 3.6 (family c), Section 4.3 'Comparisons with ridge regression', Table 5 caption, abstract",
+    "quote": "(c) a small confirmatory family that compares each EML variant and each control with ridge regression",
+    "problem": "Section 3.3 (iii) says this family was added 'after an internal review', so it was defined after the test-block results were known. That includes the exploratory result that Ridge vs EML-hybrid at 24 h is not significant (Table 4: DM 2.93, pHolm 0.229). A family chosen after seeing the test data is not confirmatory. Yet the abstract's only reported exception ('a small 24-h advantage of the EML hybrid over ridge') and Discussion 5.1 ('the only significant advantage') rest on this family's pHolm = 0.017.",
+    "fix": "Rename it, e.g. 'a focused post hoc family (defined after the first evaluation)'. Say in 3.6 and in the Table 5 caption that it was specified after the test block had been seen. Qualify the abstract and 5.1: 'in a post hoc family of comparisons with ridge, EML-hybrid's 24-h RMSE was 0.40 lower (Holm p = 0.017, seed 0); in the full pairwise family this difference is not significant (pHolm = 0.23)'.",
+    "severity": "major"
+   },
+   {
+    "location": "Section 4.3 'Comparisons with ridge regression'; abstract; Section 5.4",
+    "quote": "Only at 24 h is it significant within the family (adjusted p = 0.017)",
+    "problem": "The family vs ridge was run only on seed 0. I reran it per seed with src/analyze.vs_ridge logic, Holm over the same 5 models. EML-hybrid vs ridge pHolm: 24 h = 0.017, 0.049, 0.214, 0.137, 0.063 (seeds 0-4), so significant for 2 of 5 seeds. 6 h = 0.335, 0.893, 0.079, 0.015, 0.014, so significant for seeds 3 and 4. 'Only at 24 h' is therefore a seed-0 artefact; per seed, the evidence at 6 h and at 24 h is equally mixed. The Linear (Adam) 6-h result (pHolm 0.005) holds only for seed 0 (other seeds 0.893, 0.298, 0.43, 0.158). Section 3.6 says key pairs were repeated for every seed, but this family, the grid family and the bootstrap intervals were not. Section 5.4 states 'the DM tests use one seed', which contradicts 3.6 and is incomplete.",
+    "fix": "Report the per-seed pHolm of this family (or the number of seeds significant per horizon). Rewrite to: 'EML-hybrid's advantage over ridge is significant for 2 of 5 seeds at 24 h and 2 of 5 at 6 h'. Drop 'Only at 24 h' and soften the abstract's '24-h advantage' accordingly. In 5.4, list which analyses use seed 0 only.",
+    "severity": "major"
+   },
+   {
+    "location": "Section 4.3 'Comparisons with ridge regression' (Linear (Adam) control)",
+    "quote": "so differences of this size can arise from the training procedure alone",
+    "problem": "The control does not support this at 24 h, the horizon of the claimed EML advantage. Linear (Adam) − ridge at 24 h is +0.03 [−0.17, 0.23], while EML-hybrid is −0.40. In the exploratory 120-pair family, EML-hybrid is significantly better than its own linear branch trained with the same loop: Linear (Adam) vs EML-hybrid at 24 h has DM 3.49, p = 0.0005, pHolm = 0.034, and Linear (OLS) vs EML-hybrid has pHolm = 0.021. The training-procedure-only difference reaches −0.13 only at 6 h. There it is itself significant (pHolm 0.005, CI [−0.20, −0.06]), but the text does not say so. MLP-hybrid vs Linear (Adam) at 24 h is not significant (DM 1.24, p = 0.21), and EML-hybrid vs MLP-hybrid is not either (DM 0.15, p = 0.88).",
+    "fix": "State it accurately: 'Training the linear branch alone with the EML loop changes RMSE by −0.02, −0.13 (significant, pHolm = 0.005, seed 0 only) and +0.03; at 24 h, EML-hybrid is significantly better than this control (pHolm = 0.034, seed 0), but not significantly different from MLP-hybrid (p = 0.88), so the data do not show that the EML operator is better than a generic nonlinear branch'.",
+    "severity": "major"
+   },
+   {
+    "location": "Section 5.1, second paragraph",
+    "quote": "the only significant advantage, a 24-h RMSE about 0.4 µg m−3 below ridge for EML-hybrid, is similar in size to the gain of a hybrid with a small MLP instead of the EML tree",
+    "problem": "This is wrong in either family. In the exploratory 120-pair family, the significant 24-h EML-hybrid advantages are over OLS (pHolm 0.021) and Linear (Adam) (pHolm 0.034), not over ridge (pHolm 0.229). In the post hoc ridge family, the advantage over ridge is significant only for seeds 0 and 1. 'Similar in size' to MLP-hybrid also holds only for seed 0 (−0.36 vs −0.40). Across seeds the mean differences are −0.22 vs −0.36.",
+    "fix": "For example: 'EML-hybrid's 24-h RMSE is about 0.4 µg m−3 below ridge (significant only in the post hoc ridge family and for 2 of 5 seeds) and significantly below its own linear branch (seed 0), but not significantly different from MLP-hybrid'.",
+    "severity": "major"
+   },
+   {
+    "location": "Section 5.1 (also Section 6 'Shallow, real-valued EML trees reach the accuracy of ridge regression, tree ensembles and neural networks', and Section 4.2 'EML-pos is in the leading group')",
+    "quote": "As a soft, trainable circuit, an EML tree reaches the accuracy of ridge regression and of tree ensembles at every horizon, provided its inputs live in the logarithm's natural domain (EML-pos)",
+    "problem": "This claims equivalence from non-rejection, against the paper's own rule in 3.6, and it ignores contrary evidence at 1 h. (1) Squared loss: EML-pos is 0.16 worse than ridge, [−0.01, 0.34], raw DM p = 0.049 (Table 4). (2) Absolute loss, Holm over 120 pairs: EML-pos is significantly worse than Ridge (DM 3.94, pHolm 0.005), Linear (0.014), Linear (Adam) (0.001), EML-hybrid (0.007), LightGBM (0.022) and persistence (0.001). (3) Expanding window: EML-pos mean 19.43 vs ridge 18.46 and RF 17.88; it is worse than ridge in 4 of 5 folds and worse than RF in all 5 (mean rank 7.8 vs 4.2 and 1.2).",
+    "fix": "Use non-equivalence language with the loss stated: 'At 6 and 24 h we found no significant squared-loss difference between EML-pos and ridge or tree ensembles; at 1 h EML-pos is worse than the linear models under absolute loss and in the expanding-window folds'. Make the same change in Section 6 and in 4.2.",
+    "severity": "major"
+   },
+   {
+    "location": "Section 4.3, paragraph after Table 4 caption context ('This 1-h result is fragile')",
+    "quote": "but the full-sample significance at 1 h rests partly on hours whose values the provider interpolated using later data",
+    "problem": "This is not supported for the models it concerns. I ran a circular block bootstrap (48 h, 2,000 reps, seed-0 forecasts) of skill(grid origins) − skill(non-grid origins). The interval includes 0 for Linear (−0.046 [−0.134, 0.049]), Ridge (−0.049 [−0.139, 0.048]), Linear (Adam) (−0.052 [−0.145, 0.047]), EML-hybrid (−0.056 [−0.155, 0.050]), EML-pos (−0.072 [−0.180, 0.034]) and LSTM (−0.125 [−0.272, 0.017]). These are exactly the models that are significant on the full block. Their loss of significance on the one-third subset fits a pure loss of power: with the same effect, ridge's expected |DM| is about 3.97/√3 ≈ 2.3, and the observed value is 1.71. A grid effect is detectable only for RF, XGBoost, LightGBM, MLP, MLP-hybrid and EML-pure.",
+    "fix": "Replace with: 'For the models that are significant on the full block, skill on grid and non-grid origins does not differ detectably, so the loss of significance may be due to the smaller sample; a grid effect is detectable for the tree ensembles, MLPs and EML-pure'. Make the same change in Discussion 5.3 (iii).",
+    "severity": "major"
+   },
+   {
+    "location": "Section 4.5 'Interpolated hours, spikes and high-pollution hours' (repeated in 5.3 (iii))",
+    "quote": "The provider's interpolation therefore inflates the 1-h skill of every learned model, the tree ensembles most",
+    "problem": "'Every learned model' is not supported. For 6 of 12 soft models, the skill difference between grid and non-grid origins has a bootstrap CI that includes 0 (see the previous item). 'The tree ensembles most' is also inaccurate. The drops in skill from all origins to grid origins (Table 9) are: XGBoost 0.233, EML-pure 0.216, LightGBM 0.207, MLP-hybrid 0.171, Random Forest 0.159, MLP 0.125. EML-pure's drop exceeds LightGBM's and RF's, and MLP-hybrid's exceeds RF's.",
+    "fix": "For example: 'Restricting to grid origins lowers the 1-h skill of all models; the reduction is detectable (bootstrap) for the tree ensembles, the MLPs and EML-pure (largest for XGBoost and EML-pure), but not for the linear models, EML-hybrid, EML-pos or the LSTM'.",
+    "severity": "minor"
+   },
+   {
+    "location": "Section 6 Conclusions",
+    "quote": "At 1 h no model beats persistence significantly once interpolated hours are excluded.",
+    "problem": "The grid subset does not exclude interpolated hours. It restricts the origins, so that no predictor embeds a later grid value. At h = 1 every grid-origin target (o+1) is a non-grid hour. In the test block, about 29% of non-flat position-1 hours and 30% of position-2 hours lie exactly on the line between neighbouring grid values (my check with data.load_hourly). The test was also run under squared loss only, at seed 0.",
+    "fix": "'At 1 h no model beats persistence significantly when forecasts are restricted to origins on the provider's 3-hourly grid'.",
+    "severity": "minor"
+   },
+   {
+    "location": "Section 4.5 'Interpolated hours, spikes and high-pollution hours'",
+    "quote": "which lowers all errors and raises the 1-h skill of the soft models without changing the conclusions",
+    "problem": "(1) The no-spike subset is selected on the outcome. data.spike_flags flags the target hour with a centred 7-h Hampel filter on the observed series (y_t and its neighbours, including future hours), which is the same forecaster's-dilemma problem the paper flags only for the P90 subset [34]. (2) The claim of unchanged conclusions is untested and false for the 1-h ranking. Removing 32 hours (0.7%) reorders skill: LightGBM 0.233, RF 0.231, XGBoost 0.212, MLP-hybrid 0.191, MLP 0.190, then EML-hybrid 0.189 and Ridge 0.182. On the full block it is EML-hybrid 0.130, Linear (Adam) 0.128, Ridge 0.126. Ridge vs RF on this subset has DM 1.67, p = 0.096. Section 4.2's 'lowest mean RMSE' ordering and 4.5's 'EML-hybrid, which had the lowest mean RMSE' therefore depend on 32 hours.",
+    "fix": "Add the outcome-selection caveat to the no-spike subset as well. Replace 'without changing the conclusions' with: 'the 1-h ranking reverses (tree ensembles lead), although no pairwise difference among leading models is significant; the full-block 1-h ranking is therefore driven by a few spike hours'.",
+    "severity": "minor"
+   },
+   {
+    "location": "Section 4.4 'Closed-form expressions' (also 5.2 'keep about a quarter (6 h) and a half (24 h) of the soft tree's skill')",
+    "quote": "The snapped trees keep a small positive skill at 6 and 24 h (mean 0.09 and 0.19, about a quarter and a half of the soft tree's skill), but not at 1 h.",
+    "problem": "These are mean point estimates and are not significant against persistence. Table 4 (seed 0): DM −0.42, p = 0.677 at 6 h and −1.74, p = 0.082 at 24 h. Under absolute loss at 6 h the seed-0 snapped tree is worse than persistence (DM 3.00, raw p = 0.003; grid subset pHolm = 0.024). Seed 3 at 6 h has RMSE 38.99 > 37.09, i.e. negative skill. The ratio at 6 h is 0.091/0.311 = 0.29.",
+    "fix": "'The mean MSE skill of the snapped trees at 6 and 24 h is 0.09 and 0.19 (one of five 6-h trees is worse than persistence), and neither differs significantly from persistence (seed 0: p = 0.68 and 0.08); under absolute loss the 6-h snapped tree is worse than persistence'.",
+    "severity": "minor"
+   },
+   {
+    "location": "Abstract, final sentence",
+    "quote": "Shallow, real-valued EML trees therefore do not improve forecasts of this noisy environmental series",
+    "problem": "This states that an effect is absent, based on tests that failed to reject, contrary to the rule in 3.6. There is also some evidence against it: EML-hybrid is significantly better than its own linear branch (Linear (Adam)) and than OLS at 24 h in the exploratory family (pHolm 0.034 and 0.021), and better than ridge for 2 of 5 seeds at 6 h and at 24 h.",
+    "fix": "'We found no robust evidence (across seeds, folds and controls) that shallow, real-valued EML trees improve on ridge regression or tree ensembles for this series'.",
+    "severity": "minor"
+   },
+   {
+    "location": "Abstract; Section 4.3",
+    "quote": "and the leading ridge, tree-ensemble, neural-network and EML models do not differ significantly under squared loss",
+    "problem": "The qualifier is correct, but the paper never reports that under absolute loss the leading models do differ at 1 h. In 4.3 the absolute-loss tests are reported only against persistence. Holm over 120 pairs at 1 h: Random Forest vs XGBoost DM −3.94, pHolm 0.005; XGBoost vs LightGBM 5.25, < 0.001; LightGBM vs MLP −4.90, 0.0001; LightGBM vs MLP-hybrid −4.39, 0.0007; Ridge vs EML-pos −3.94, 0.005; Linear (Adam) vs EML-pos −4.26, 0.001. At 6 h, Linear vs EML-hybrid is significant under absolute loss (pHolm 0.029). This conflicts with 5.3 (ii)'s advice to report DM tests on both losses.",
+    "fix": "Add one sentence to 4.3 listing the significant absolute-loss differences among learned models, and add to the abstract 'under absolute loss several leading models differ at 1 h'.",
+    "severity": "minor"
+   },
+   {
+    "location": "Section 4.3 'Comparisons with ridge regression' / Table 5",
+    "quote": "with a paired bootstrap interval of [−0.65, −0.13]",
+    "problem": "The bootstrap intervals are unadjusted marginal 95% intervals of the RMSE difference, while the DM test is on the MSE difference with Holm. The text quotes the interval only where it agrees with the DM test. Elsewhere they disagree: EML-hybrid at 6 h has CI [−0.53, −0.01], excluding 0, while pHolm = 0.335 (raw p 0.084). EML-pos at 24 h has CI [−0.78, −0.12] while pHolm = 0.057.",
+    "fix": "State in the Table 5 caption that the CIs are unadjusted. Note the 6-h EML-hybrid and 24-h EML-pos discordance, or give multiplicity-adjusted (e.g. Bonferroni 99%) intervals.",
+    "severity": "minor"
+   },
+   {
+    "location": "Section 3.6, last paragraph",
+    "quote": "Three families of tests are used, each with Holm's adjustment",
+    "problem": "The code applies Holm separately per horizon and per loss: dm_matrix is called per h and per power (analyze.py lines 577 and 596), grid_dm loops over power (lines 225-229), and vs_ridge runs per h. So there are 2×3 + 2×3 + 3 = 15 families, not three. This matters for interpretation. For example, with Holm over the 15 tests vs ridge, EML-hybrid at 24 h would have p ≈ 0.044, not 0.017.",
+    "fix": "'Holm's adjustment is applied within each family separately for each horizon and, for families (a) and (b), each loss function'.",
+    "severity": "minor"
+   },
+   {
+    "location": "src/analyze.py grid_dm, lines 225-227",
+    "quote": "res = [stats.dm_test(y[m] - R[n].get(seed, R[n][min(R[n])])[m], y[m] - pers, horizon, power=power)",
+    "problem": "On the grid subset, consecutive rows are 3 h apart, so h-step errors overlap for h/3 − 1 subset lags (1 at 6 h, 7 at 24 h). Passing horizon = h sets the bandwidth to max(h−1, NW) = 23 subset lags (69 h) at 24 h, and uses h = 24 in the HLN factor. The test is misspecified but conservative, and conclusions are unchanged: every |DM| at 6 and 24 h for the soft models is > 3.2.",
+    "fix": "For the grid subset, pass horizon=max(1, h // 3) to dm_test, or pass lags explicitly.",
+    "severity": "minor"
+   },
+   {
+    "location": "paper/make_paper.py seeds_sig",
+    "quote": "return [r[\"seed\"] for r in rows if r[\"p_holm\"] < alpha]",
+    "problem": "The function ignores the sign of the statistic, but the template turns its output into 'EML-hybrid is significantly better than OLS for seeds …'. The current outputs are correct: all listed seeds have negative stat (6 h seeds 2-4: −3.47, −4.42, −4.00; 24 h seed 0: −3.62). A seed where EML-hybrid is significantly worse would be reported as 'better'.",
+    "fix": "Add `and r[\"stat\"] < 0` to the condition, or return the direction with each seed.",
+    "severity": "minor"
+   }
+  ],
+  "unresolved_findings": [
+   "Did not re-derive every pairwise DM statistic from preds.npz; relied on numbers.json, except for the reruns described (per-seed family vs ridge, no-spike DM, grid vs non-grid bootstrap, nowcast revealing split). The Section 5.3 nowcast claim about tree ensembles was checked and is supported: all of the SSE gain from nowcast covariates comes from revealing hours for RF, XGBoost, LightGBM and LSTM.",
+   "The interpolation share in the test block (~29-30% of non-flat non-grid hours exactly on the line, tolerance 0.02) is my own estimate. The paper does not report it, and it underpins the grid-origin rationale.",
+   "Scratch scripts: C:/Users/thana/AppData/Local/Temp/claude/042ee7a934aadc03/08f029d1-eb62-47e1-ab23-6f516ae82814/scratchpad/rereview/chk1.py to chk5.py"
+  ]
+ }
+]

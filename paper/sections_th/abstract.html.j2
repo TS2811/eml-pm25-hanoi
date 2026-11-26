@@ -1,0 +1,43 @@
+{% set s1 = snap_best(1) %}{% set g1 = N.h1.grid.dm.sq %}
+<section class="abstract">
+<h2>บทคัดย่อ</h2>
+<p>binary operator เพียงตัวเดียว eml(<i>x</i>, <i>y</i>) = exp(<i>x</i>) − ln <i>y</i> เมื่อใช้ร่วมกับค่าคงที่ 1
+และค่า intermediate ที่เป็นจำนวนเชิงซ้อน สามารถสร้าง elementary functions ของเครื่องคิดเลขวิทยาศาสตร์ได้
+ต้นไม้ของ operator นี้ train ได้ด้วย gradient descent และ snap ให้เป็นสูตร exact ได้
+งานวิจัยนี้ทดสอบว่าต้นไม้ EML แบบตื้นที่ใช้ค่าจำนวนจริงช่วยในการพยากรณ์ PM<sub>2.5</sub> รายชั่วโมงในกรุงฮานอย ประเทศเวียดนาม
+({{ N.data.first[:4] }}–{{ N.data.last[:4] }}) ได้หรือไม่ feature ทุกตัวมี timestamp ตรงกับหรือก่อน forecast origin
+และการควบคุมคุณภาพข้อมูลตามขั้นตอนที่บันทึกไว้ได้กำจัด artefact จากผู้ให้บริการข้อมูลออก
+เนื่องจาก series บางส่วนถูก interpolate ย้อนหลังระหว่างจุดกริดทุก 3 ชั่วโมง
+จึงประเมินผลเพิ่มเติมเฉพาะการพยากรณ์ที่ออก ณ origin ที่ตรงกับกริดด้วย
+เปรียบเทียบโมเดล EML สามรูปแบบ (ผสมกับ linear model, pure และ pure ที่ใช้อินพุตเป็นค่าบวก)
+และโมเดลควบคุมสองแบบ กับ persistence, linear model, tree ensemble,
+multilayer perceptron (MLP) และ LSTM ที่ระยะ 1, 6 และ 24 ชั่วโมง
+โดยใช้ seed ห้าค่า, block bootstrap interval, expanding-window evaluation
+และการทดสอบ Diebold–Mariano (DM) ร่วมกับการปรับแก้ค่า p แบบ Holm
+ผลการศึกษาพบว่า ที่ระยะ 1 ชั่วโมง โมเดลที่ดีที่สุดลด MSE ลงจาก persistence (RMSE
+{{ M1["Persistence"].RMSE|f(1) }} µg m<sup>−3</sup>) ได้เพียงประมาณ {{ (M1["EML-hybrid"].Skill*100)|round|int }}%
+ขณะที่ persistence มี MAE ต่ำที่สุด และเมื่อประเมินเฉพาะ origin ที่ตรงกับกริด ไม่มีโมเดลใดดีกว่า persistence อย่างมีนัยสำคัญทางสถิติ
+(ridge: <i>p</i> = {{ g1["Ridge"].p|f(2) }})
+ส่วนที่ระยะ 6 และ 24 ชั่วโมง โมเดลอันดับต้น ๆ ดีกว่า persistence ประมาณ
+{{ (M6["Random Forest"].Skill*100)|round|int }}% และ {{ (M24["XGBoost"].Skill*100)|round|int }}% ตามลำดับ
+ภายใต้ squared loss โมเดลอันดับต้น ๆ ในกลุ่ม ridge, tree ensemble, neural network และ EML
+ไม่แตกต่างกันอย่างมีนัยสำคัญในกลุ่มการทดสอบรายคู่ทั้งหมด ทั้งนี้ ในการเปรียบเทียบแบบ post hoc กับ ridge
+RMSE ที่ระยะ 24 ชั่วโมงของ EML-hybrid ต่ำกว่า ridge {{ N.h24.vs_ridge["EML-hybrid"].rmse_diff|abs|f(2) }}
+µg m<sup>−3</sup> (seed 0; มีนัยสำคัญใน {{ ridge_seeds(24, "EML-hybrid") }} จาก 5 seed)
+แต่ EML-hybrid ไม่ได้ดีกว่า hybrid model ที่ใช้ MLP ขนาดเล็กแทนต้นไม้ EML อย่างมีนัยสำคัญ
+ส่วนภายใต้ absolute loss โมเดลอันดับต้น ๆ หลายตัวแตกต่างกันที่ระยะ 1 ชั่วโมง
+pure EML tree จำเป็นต้องแปลงอินพุตให้อยู่ในโดเมนบวกของลอการิทึมจึงจะแข่งขันได้ที่ระยะ 1 ชั่วโมง
+(RMSE {{ M1["EML-pos"].RMSE|f(2) }} เทียบกับ {{ M1["EML-pure"].RMSE|f(2) }})
+ใน sensitivity run ที่รวม covariate ที่เป็นก๊าซและไม่มี input clipping
+การรัน EML-hybrid สามในห้าครั้ง diverge เมื่อ SO<sub>2</sub> มีค่านอกช่วงของ training data
+นอกจากนี้ สูตรที่ได้จากการ snap ยังเป็น piecewise function เนื่องจาก clamp
+และแม่นยำน้อยกว่า persistence ที่ระยะ 1 ชั่วโมง (สูตรที่ดีที่สุด: RMSE {{ s1.rmse|f(1) }})
+การใช้ covariate ณ ชั่วโมงเป้าหมายดังที่ฉบับร่างก่อนหน้าเคยทำ
+ทำให้ skill score ของ ridge regression ดูสูงขึ้นเป็นมากกว่าสามเท่า
+โดยสรุป การศึกษานี้ไม่พบหลักฐานที่ robust ในทุก seed ทุกช่วงเวลา และทุกโมเดลควบคุม
+ว่าต้นไม้ EML แบบตื้นที่ใช้ค่าจำนวนจริงให้ผลดีกว่า ridge regression หรือ tree ensemble สำหรับ time series ชุดนี้
+อีกทั้ง covariate ที่วัด ณ เวลาเดียวกับ target, interpolation โดยผู้ให้บริการข้อมูล และการขาด baseline
+อาจเป็นปัจจัยหลักที่กำหนดข้อสรุปของ benchmark ได้</p>
+<p class="keywords"><b>คำสำคัญ:</b> การพยากรณ์ PM<sub>2.5</sub>; symbolic regression; exp-minus-log operator;
+ต้นไม้ EML; data leakage; การทดสอบ Diebold–Mariano; ฮานอย</p>
+</section>

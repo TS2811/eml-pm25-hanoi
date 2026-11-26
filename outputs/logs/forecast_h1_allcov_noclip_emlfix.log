@@ -1,0 +1,11 @@
+[forecast h=1 main] EML-pure                     seed=0 RMSE= 25.683 (  91.6s)
+[forecast h=1 main] EML-pure (snapped)           seed=0 RMSE= 26.729 (  91.6s)
+[forecast h=1 main] EML-pure                     seed=1 RMSE= 25.760 (  63.9s)
+[forecast h=1 main] EML-pure (snapped)           seed=1 RMSE= 26.597 (  63.9s)
+[forecast h=1 main] EML-pure                     seed=2 RMSE= 24.901 (  62.2s)
+[forecast h=1 main] EML-pure (snapped)           seed=2 RMSE= 23.675 (  62.2s)
+[forecast h=1 main] EML-pure                     seed=3 RMSE= 25.392 (  66.3s)
+[forecast h=1 main] EML-pure (snapped)           seed=3 RMSE= 26.048 (  66.3s)
+[forecast h=1 main] EML-pure                     seed=4 RMSE= 25.890 (  72.1s)
+[forecast h=1 main] EML-pure (snapped)           seed=4 RMSE= 36.432 (  72.1s)
+saved -> C:\Users\thana\OneDrive\Desktop\New folder\EML\outputs\forecast_h1_allcov_noclip_emlfix

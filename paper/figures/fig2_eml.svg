@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 306" font-family="DejaVu Sans, Arial, sans-serif" font-size="11">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+  <!-- (a) tree -->
+  <text x="8" y="16" font-weight="bold">(a) Depth-3 EML tree</text>
+  <g stroke="#444" stroke-width="1.2" fill="none">
+    <!-- edges root to level 1 -->
+    <path d="M180,62 L105,118"/><path d="M220,62 L295,118"/>
+    <!-- level1 to leaves -->
+    <path d="M85,146 L50,206"/><path d="M125,146 L150,206"/>
+    <path d="M275,146 L250,206"/><path d="M315,146 L350,206"/>
+  </g>
+  <g fill="#fde0dd" stroke="#7a0177" stroke-width="1.3">
+    <rect x="150" y="34" width="100" height="30" rx="6"/>
+    <rect x="55" y="118" width="100" height="30" rx="6"/>
+    <rect x="245" y="118" width="100" height="30" rx="6"/>
+    <rect x="5" y="206" width="90" height="30" rx="6"/>
+    <rect x="105" y="206" width="90" height="30" rx="6"/>
+    <rect x="205" y="206" width="90" height="30" rx="6"/>
+    <rect x="305" y="206" width="90" height="30" rx="6"/>
+  </g>
+  <g text-anchor="middle" fill="#222">
+    <text x="200" y="53">eml(a₀, b₀)</text>
+    <text x="105" y="137">eml(a₁, b₁)</text>
+    <text x="295" y="137">eml(a₂, b₂)</text>
+    <text x="50" y="225">eml(a₃, b₃)</text>
+    <text x="150" y="225">eml(a₄, b₄)</text>
+    <text x="250" y="225">eml(a₅, b₅)</text>
+    <text x="350" y="225">eml(a₆, b₆)</text>
+    <text x="200" y="88" font-size="9.5" fill="#555">left child feeds a₀, right child feeds b₀</text>
+    <text x="200" y="262" font-size="9.5" fill="#555">leaves: inputs mix only {1, x₁, …, x_d}</text>
+    <text x="200" y="278" font-size="9.5" fill="#555">eml(a, b) = exp(a) − ln(b)</text>
+  </g>
+  <!-- (b) node input -->
+  <text x="420" y="16" font-weight="bold">(b) Input of every node side</text>
+  <g font-size="10.5" fill="#222">
+    <text x="420" y="44">aᵢ = w₀·1 + Σⱼ wⱼ·xⱼ + w_c·f_child</text>
+    <text x="420" y="62" fill="#555">w = softmax(θᵢ,ₐ / τ),  Σ w = 1</text>
+    <text x="420" y="80" fill="#555">(same for bᵢ with its own logits θᵢ,b)</text>
+  </g>
+  <text x="420" y="112" font-weight="bold">(c) Read-out</text>
+  <g font-size="10.5" fill="#222">
+    <text x="420" y="138">EML-pure:   ŷ = s·T(x) + c</text>
+    <text x="420" y="158">EML-hybrid: ŷ = α(s·T(x) + c) + (1−α)(βᵀx + β₀)</text>
+    <text x="420" y="176" fill="#555">α = sigmoid(λ), learned jointly</text>
+  </g>
+  <text x="420" y="208" font-weight="bold">(d) Hardening and snapping</text>
+  <g font-size="10.5" fill="#222">
+    <text x="420" y="230">(i) anneal τ: 1 → 0.02 while training</text>
+    <text x="420" y="247">(ii) straight-through: one-hot forward pass</text>
+    <text x="420" y="264">(iii) w ← one-hot(argmax θ): closed form</text>
+    <text x="420" y="281">S → 1 | xⱼ | eml(S, S); s, c refitted by</text>
+    <text x="420" y="298">least squares</text>
+  </g>
+</svg>

@@ -1,0 +1,98 @@
+[forecast h=1 main] Persistence                  seed=0 RMSE= 21.785 (   0.0s)
+[forecast h=1 main] Seasonal naive               seed=0 RMSE= 41.807 (   0.0s)
+[forecast h=1 main] Linear                       seed=0 RMSE= 20.397 (   0.0s)
+[forecast h=1 main] Ridge                        seed=0 RMSE= 20.374 (   0.1s)
+[forecast h=1 main] Random Forest                seed=0 RMSE= 20.348 ( 115.6s)
+[forecast h=1 main] Random Forest                seed=1 RMSE= 20.376 ( 108.5s)
+[forecast h=1 main] Random Forest                seed=2 RMSE= 20.377 ( 106.5s)
+[forecast h=1 main] Random Forest                seed=3 RMSE= 20.354 ( 103.4s)
+[forecast h=1 main] Random Forest                seed=4 RMSE= 20.381 (  99.8s)
+[forecast h=1 main] XGBoost                      seed=0 RMSE= 20.713 (  11.4s)
+[forecast h=1 main] XGBoost                      seed=1 RMSE= 20.780 (   9.0s)
+[forecast h=1 main] XGBoost                      seed=2 RMSE= 20.851 (  19.5s)
+[forecast h=1 main] XGBoost                      seed=3 RMSE= 20.757 (  25.0s)
+[forecast h=1 main] XGBoost                      seed=4 RMSE= 20.957 (  11.8s)
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+[forecast h=1 main] LightGBM                     seed=0 RMSE= 20.457 (   8.5s)
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+[forecast h=1 main] LightGBM                     seed=1 RMSE= 20.550 (   8.3s)
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+[forecast h=1 main] LightGBM                     seed=2 RMSE= 20.439 (  11.2s)
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+[forecast h=1 main] LightGBM                     seed=3 RMSE= 20.539 (  12.3s)
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+C:\Users\thana\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\utils\validation.py:2691: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+[forecast h=1 main] LightGBM                     seed=4 RMSE= 20.636 (  11.6s)
+[forecast h=1 main] MLP                          seed=0 RMSE= 20.758 (  49.9s)
+[forecast h=1 main] MLP                          seed=1 RMSE= 20.985 (  51.8s)
+[forecast h=1 main] MLP                          seed=2 RMSE= 21.035 (  45.1s)
+[forecast h=1 main] MLP                          seed=3 RMSE= 20.648 (  36.6s)
+[forecast h=1 main] MLP                          seed=4 RMSE= 20.642 (  41.8s)
+[forecast h=1 main] LSTM                         seed=0 RMSE= 20.808 ( 302.8s)
+[forecast h=1 main] LSTM                         seed=1 RMSE= 20.316 ( 194.9s)
+[forecast h=1 main] LSTM                         seed=2 RMSE= 20.719 ( 205.8s)
+[forecast h=1 main] LSTM                         seed=3 RMSE= 20.616 ( 181.8s)
+[forecast h=1 main] LSTM                         seed=4 RMSE= 20.862 ( 178.5s)
+C:\Users\thana\OneDrive\Desktop\New folder\EML\src\eml.py:203: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:837.)
+  info["blend_alpha"] = float(torch.sigmoid(model.blend))
+[forecast h=1 main] EML-hybrid                   seed=0 RMSE= 20.427 (  43.3s)
+[forecast h=1 main] EML-hybrid                   seed=1 RMSE= 20.322 (  64.5s)
+[forecast h=1 main] EML-hybrid                   seed=2 RMSE= 20.298 (  39.2s)
+[forecast h=1 main] EML-hybrid                   seed=3 RMSE= 20.278 (  35.6s)
+[forecast h=1 main] EML-hybrid                   seed=4 RMSE= 20.299 (  36.5s)
+[forecast h=1 main] EML-pure                     seed=0 RMSE= 23.341 (  70.7s)
+[forecast h=1 main] EML-pure (snapped)           seed=0 RMSE= 41.601 (  70.7s)
+[forecast h=1 main] EML-pure                     seed=1 RMSE= 23.500 (  51.8s)
+[forecast h=1 main] EML-pure (snapped)           seed=1 RMSE= 41.601 (  51.8s)
+[forecast h=1 main] EML-pure                     seed=2 RMSE= 23.804 (  56.5s)
+[forecast h=1 main] EML-pure (snapped)           seed=2 RMSE= 36.432 (  56.5s)
+[forecast h=1 main] EML-pure                     seed=3 RMSE= 23.086 (  45.0s)
+[forecast h=1 main] EML-pure (snapped)           seed=3 RMSE= 41.601 (  45.0s)
+[forecast h=1 main] EML-pure                     seed=4 RMSE= 24.465 (  39.7s)
+[forecast h=1 main] EML-pure (snapped)           seed=4 RMSE= 36.432 (  39.7s)
+saved -> C:\Users\thana\OneDrive\Desktop\New folder\EML\outputs\forecast_h1_allcov

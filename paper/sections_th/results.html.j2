@@ -1,0 +1,299 @@
+{% import "sections/tables_th.html.j2" as T with context %}
+{% set B1 = N.h1.block %}{% set X = N.data_extra %}
+{% set LEARN = ["Linear", "Ridge", "Random Forest", "XGBoost", "LightGBM", "MLP", "LSTM", "Linear (Adam)", "MLP-hybrid", "EML-hybrid", "EML-pure", "EML-pos"] %}
+<h2>4. ผลการศึกษา</h2>
+
+<h3>4.1 covariate ณ เวลาเดียวกันทำให้ skill ดูสูงเกินจริง</h3>
+{% set NR = X.nowcast_by_revealing %}
+<p>ตารางที่ 1 เปรียบเทียบ forecast setting กับ nowcast setting ที่ <i>h</i> = 1
+การใช้ covariate ของชั่วโมงเป้าหมายแทน covariate ณ forecast origin ทำให้ RMSE ของ ridge ลดลงจาก {{ M1["Ridge"].RMSE|f(2) }} เป็น {{ NOW["Ridge"].RMSE|f(2) }}
+µg m<sup>−3</sup> และ skill score เทียบกับ persistence เพิ่มขึ้นจาก {{ M1["Ridge"].Skill|f(3) }} เป็น {{ NOW["Ridge"].Skill|f(3) }}
+หรือสูงขึ้นกว่าสามเท่า persistence ไม่ใช้ covariate จึงให้ผลเหมือนกันทั้งสอง setting
+สำหรับ tree ensemble และ LSTM ประโยชน์ที่ได้จาก nowcast setting เกือบทั้งหมดมาจาก {{ X.nowcast_revealing_share_test|pct }}
+ของชั่วโมงใน test set ที่ค่า PM<sub>10</sub> เท่ากับ PM<sub>2.5</sub> เองหรือเท่ากับ PM<sub>2.5</sub>/0.8 (RMSE ในชั่วโมงเหล่านั้น / ในชั่วโมงอื่น:
+Random Forest {{ NR["Random Forest"].revealing|f(1) }} / {{ NR["Random Forest"].other|f(1) }}, XGBoost
+{{ NR["XGBoost"].revealing|f(1) }} / {{ NR["XGBoost"].other|f(1) }}, LightGBM {{ NR["LightGBM"].revealing|f(1) }} /
+{{ NR["LightGBM"].other|f(1) }}, LSTM {{ NR["LSTM"].revealing|f(1) }} / {{ NR["LSTM"].other|f(1) }}; persistence
+{{ NR["Persistence"].other|f(1) }} ในชั่วโมงอื่น) ตัวเลขจาก nowcast setting ไม่ได้สะท้อนการพยากรณ์ที่สามารถออกได้จริง
+ผลทั้งหมดที่เหลือใช้ forecast setting</p>
+<p class="tcap"><b>ตารางที่ 1</b> ผลของ information set ที่ <i>h</i> = 1 (ผลบน test set แสดงเป็นค่าเฉลี่ย ± s.d. จาก seed ห้าค่าสำหรับ stochastic model)
+<i>Forecast</i> หมายถึงใช้ covariate ณ origin <i>o</i> = <i>t</i> − 1 และ <i>Nowcast</i> หมายถึงใช้ covariate ณ ชั่วโมงเป้าหมาย <i>t</i>
+Skill คือ MSE skill score เทียบกับ persistence</p>
+<table>
+<thead><tr><th class="l">โมเดล</th><th class="num">RMSE forecast</th><th class="num">RMSE nowcast</th>
+<th class="num">Skill forecast</th><th class="num">Skill nowcast</th></tr></thead>
+<tbody>
+{% for m in MODELS if m in NOW and m in M1 and m != "Seasonal naive" %}
+<tr class="{{ 'eml' if m.startswith('EML') else '' }}"><td class="l">{{ m }}</td><td class="num">{{ M1[m]|pm("RMSE") }}</td>
+<td class="num">{{ NOW[m]|pm("RMSE") }}</td><td class="num">{{ M1[m].Skill|f(3) }}</td><td class="num">{{ NOW[m].Skill|f(3) }}</td></tr>
+{% endfor %}
+</tbody></table>
+
+<h3>4.2 ความแม่นยำของการพยากรณ์ในแต่ละ horizon</h3>
+{% set top1 = LEARN | map("extract", M1) | sort(attribute="RMSE") | list %}
+<p>ตารางที่ 2 แสดง metric ทั้งหมดที่ <i>h</i> = 1 ส่วนตารางที่ 3 และรูปที่ {{ fig("rmse") }} เปรียบเทียบระหว่าง horizon ต่าง ๆ
+ที่ระยะ 1 ชั่วโมง การพยากรณ์ PM<sub>2.5</sub> ให้ดีกว่า persistence ทำได้ยาก persistence ให้ RMSE {{ M1["Persistence"].RMSE|f(2) }} µg m<sup>−3</sup>
+(<i>R</i><sup>2</sup> = {{ M1["Persistence"].R2|f(3) }}) และโมเดลที่ดีที่สุดในกลุ่มโมเดลที่เรียนรู้จากข้อมูลลด MSE ลงจาก persistence ได้เพียงประมาณ
+{{ (top1[0].Skill*100)|round|int }}% โมเดลที่มี RMSE เฉลี่ยต่ำสุดคือ {{ top1[0].model }}
+({{ top1[0]|pm("RMSE") }}), {{ top1[1].model }} ({{ top1[1]|pm("RMSE") }}), {{ top1[2].model }}
+({{ top1[2]|pm("RMSE") }}) และ {{ top1[3].model }} ({{ top1[3]|pm("RMSE") }}) ซึ่งต่างกันไม่เกิน
+{{ (top1[3].RMSE - top1[0].RMSE)|f(2) }} µg m<sup>−3</sup> persistence มี MAE
+({{ M1["Persistence"].MAE|f(2) }}) ต่ำกว่าโมเดลที่เรียนรู้จากข้อมูลทุกตัว ดังนั้นประโยชน์ที่ได้ที่ระยะ 1 ชั่วโมงจึงมาจากชั่วโมงส่วนน้อยที่มีความคลาดเคลื่อนสูง
+ในบรรดาโมเดล soft (ที่ยังไม่ snap) มีเพียง pure EML tree ที่ใช้อินพุตที่ standardise แล้วเท่านั้นที่แย่กว่า persistence
+({{ M1["EML-pure"]|pm("RMSE") }}, skill score {{ M1["EML-pure"].Skill|f(3) }}) ต้นไม้เดียวกันเมื่อแปลงอินพุตให้อยู่ในช่วง [1, 2]
+(EML-pos) มีผลใกล้เคียงกับกลุ่มอันดับต้น ({{ M1["EML-pos"]|pm("RMSE") }}, สูงกว่าโมเดลที่ดีที่สุด {{ (M1["EML-pos"].RMSE - top1[0].RMSE)|f(2) }}
+µg m<sup>−3</sup>) และมีเสถียรภาพระหว่าง seed มากที่สุด</p>
+{{ T.tbl_main(M1, MODELS, "<b>ตารางที่ 2</b> ผลบน test set ที่ <i>h</i> = 1 ชั่วโมง (" ~ "{:,}".format(B1.n_test) ~ " ชั่วโมง, " ~ B1.test_start[:10] ~ " ถึง " ~ B1.test_end[:10] ~ ") RMSE และ MAE มีหน่วยเป็น µg m<sup>−3</sup> แสดงเป็นค่าเฉลี่ย ± s.d. จาก seed ห้าค่าสำหรับ stochastic model Seed 0 [95% CI]: RMSE ของการพยากรณ์จาก seed 0 พร้อม circular block bootstrap interval (บล็อกละ 48 ชั่วโมง) Skill: MSE skill score เทียบกับ persistence Bias: ค่าเฉลี่ยของ (ค่าพยากรณ์ − ค่าสังเกต) พารามิเตอร์: จำนวน trainable parameter (ต้นไม้ EML: จำนวนพารามิเตอร์ที่มีผลจริงโดยไม่นับ logit ของ leaf node ที่ถูก mask ส่วนต้นไม้ที่ snap แล้ว: พารามิเตอร์ read-out สองตัว) เวลา train: wall-clock time เป็นวินาทีต่อการ train หนึ่งครั้ง (รวม hyperparameter search) บน CPU ที่ใช้ร่วมกับงานอื่น ตัวหนา: RMSE เฉลี่ยต่ำสุด") }}
+{% set sk6 = LEARN | map("extract", M6) | map(attribute="Skill") | list %}{% set sk24 = LEARN | map("extract", M24) | map(attribute="Skill") | list %}
+{% set top6 = LEARN | map("extract", M6) | sort(attribute="RMSE") | list %}{% set top24 = LEARN | map("extract", M24) | sort(attribute="RMSE") | list %}
+<p>เมื่อ horizon ยาวขึ้น persistence เสื่อมลงอย่างรวดเร็ว (RMSE {{ M6["Persistence"].RMSE|f(1) }} ที่ระยะ 6 ชั่วโมง และ
+{{ M24["Persistence"].RMSE|f(1) }} ที่ระยะ 24 ชั่วโมง) และโมเดล soft ที่เรียนรู้จากข้อมูลทุกตัวทำได้ดีกว่า persistence อย่างชัดเจน (skill score
+{{ sk6|min|f(2) }}–{{ sk6|max|f(2) }} ที่ระยะ 6 ชั่วโมง และ {{ sk24|min|f(2) }}–{{ sk24|max|f(2) }} ที่ระยะ 24 ชั่วโมง) กลุ่มอันดับต้นยังคงมีผลใกล้เคียงกันมากเช่นเดิม
+ที่ระยะ 6 ชั่วโมง {{ top6[0].model }} ({{ top6[0].RMSE|f(2) }}), {{ top6[1].model }} ({{ top6[1].RMSE|f(2) }}),
+{{ top6[2].model }} ({{ top6[2].RMSE|f(2) }}) และ {{ top6[3].model }} ({{ top6[3].RMSE|f(2) }}) ต่างกันไม่เกิน
+{{ (top6[3].RMSE - top6[0].RMSE)|f(2) }} µg m<sup>−3</sup> ส่วนที่ระยะ 24 ชั่วโมง ลำดับคือ {{ top24[0].model }}
+({{ top24[0].RMSE|f(2) }}), {{ top24[1].model }} ({{ top24[1].RMSE|f(2) }}), {{ top24[2].model }}
+({{ top24[2].RMSE|f(2) }}) และ {{ top24[3].model }} ({{ top24[3].RMSE|f(2) }}) seasonal naive
+ไม่เคยดีกว่า persistence โมเดลที่เรียนรู้จากข้อมูลทุกตัวมี mean bias เป็นลบ
+ซึ่งมีขนาดเล็กสำหรับโมเดล soft และสูงถึงประมาณ −13 µg m<sup>−3</sup> สำหรับต้นไม้ที่ snap แล้ว</p>
+<p class="tcap"><b>ตารางที่ 3</b> RMSE บน test set (µg m<sup>−3</sup>) และ MSE skill score เทียบกับ persistence จำแนกตาม horizon
+(ค่าเฉลี่ย ± s.d. จาก seed ต่าง ๆ) ตัวหนา: RMSE เฉลี่ยต่ำสุดในแต่ละ horizon</p>
+{{ T.tbl_horizons(MODELS) }}
+<figure>
+  <img src="figures/fig3_rmse.png" alt="Test RMSE with bootstrap intervals by horizon">
+  <figcaption><b>รูปที่ {{ fig("rmse") }}</b> RMSE บน test set ของการพยากรณ์จาก seed 0 ของทุกโมเดลพร้อม circular block bootstrap interval ที่ระดับ 95% ที่ระยะ 1, 6 และ 24 ชั่วโมง เส้นจุดแสดง persistence
+  ส่วน marginal interval ของโมเดลต่าง ๆ correlate กันสูง และไม่ใช่การทดสอบความแตกต่างระหว่างโมเดล (หัวข้อ 4.3)</figcaption>
+</figure>
+
+<h3>4.3 การเปรียบเทียบเชิงสถิติ</h3>
+{% set g1 = N.h1.grid.dm.sq %}
+{% set bt1 = better_than(1) %}{% set nb1 = SOFT | reject("in", bt1) | list %}{% set bv = bad_vs_soft(1) %}
+{% set ab_better = better_than(1, kind="dm_abs") %}{% set ab_worse = better_than(1, kind="dm_abs", worse=True) %}
+<p>รูปที่ {{ fig("dm") }} แสดงค่าสถิติของการทดสอบ Diebold–Mariano (DM) แบบรายคู่ทั้งหมดที่ <i>h</i> = 1 พร้อมนัยสำคัญทางสถิติหลังปรับค่า p แบบ Holm
+สำหรับทั้ง {{ (N.h1.dm|length) }} คู่ เมื่อใช้ squared loss บน test set ทั้งหมด {{ bt1|human_th }} ดีกว่า persistence อย่างมีนัยสำคัญหลังการปรับแก้
+(เช่น persistence เทียบกับ ridge: DM = {{ dm(1, "Persistence", "Ridge").stat|f(2) }}, <i>p</i> ที่ปรับแก้แล้ว
+= {{ dm(1, "Persistence", "Ridge").p_holm|pval }}) ส่วน {{ nb1|human_th }} ไม่ดีกว่าอย่างมีนัยสำคัญ
+{% set sp1 = soft_pairs_sig(1) %}{{ "ในบรรดาโมเดล soft อื่น ๆ ที่เรียนรู้จากข้อมูล ไม่มีคู่ใดที่แตกต่างกันอย่างมีนัยสำคัญ" if not sp1 else "ในบรรดาโมเดล soft อื่น ๆ ที่เรียนรู้จากข้อมูล มีเพียงคู่ " ~ (sp1|human_th) ~ " ที่แตกต่างกันอย่างมีนัยสำคัญ" }}
+และ EML-pure กับต้นไม้ที่ snap แล้วทั้งสองต้น{{ "แย่กว่าโมเดล soft ทุกตัวที่เรียนรู้จากข้อมูลอย่างมีนัยสำคัญ" if bv.all_worse else "แย่กว่าโมเดล soft ที่เรียนรู้จากข้อมูล" }} (|DM| ≥ {{ (bv.min_abs - 0.05)|f(1) }}, <i>p</i> ที่ปรับแก้แล้ว
+{{ "&lt; 0.001" if bv.max_p < 0.001 else "≤ " ~ (bv.max_p|pval) }})</p>
+{% set spa1 = soft_pairs_sig(1, "dm_abs") %}
+<p>ผลที่ระยะ 1 ชั่วโมงนี้เปราะบางในสองด้าน ประการแรก เมื่อใช้ absolute loss {{ "ไม่มีโมเดลใด" if not ab_better else (ab_better|human_th) ~ " " }}ดีกว่า persistence อย่างมีนัยสำคัญทางสถิติ
+และ {{ ab_worse|human_th }} แย่กว่าอย่างมีนัยสำคัญ (เช่น EML-pos เทียบกับ persistence:
+DM = {{ dm(1, "EML-pos", "Persistence", "dm_abs").stat|f(2) }}, <i>p</i> ที่ปรับแก้แล้ว =
+{{ dm(1, "EML-pos", "Persistence", "dm_abs").p_holm|pval }}) อีกทั้งโมเดล soft หลายตัวที่เรียนรู้จากข้อมูลยังแตกต่างกันเอง
+({{ spa1|human_th }} โดยโมเดลแรกของแต่ละคู่มี loss มากกว่า) ประการที่สอง บน origin ที่ตรงกับกริดทุก 3 ชั่วโมงตามเวลา UTC
+จำนวน {{ "{:,}".format(N.h1.grid.n) }} จุด
+ซึ่งไม่มี feature ใดที่อาจมีค่าจาก interpolation ที่ขึ้นกับจุดกริดในเวลาถัดไป
+{{ "ไม่มีโมเดลใด" if not grid_sig(1) else (grid_sig(1)|human_th) ~ " " }}ดีกว่า persistence อย่างมีนัยสำคัญ แม้ก่อนการปรับแก้
+(ridge: DM = {{ g1["Ridge"].stat|f(2) }}, <i>p</i> = {{ g1["Ridge"].p|pval }}; EML-hybrid:
+{{ g1["EML-hybrid"].stat|f(2) }}, <i>p</i> = {{ g1["EML-hybrid"].p|pval }}; Random Forest:
+{{ g1["Random Forest"].stat|f(2) }}) subset นี้มีขนาดหนึ่งในสามของชั่วโมงใน test set การที่นัยสำคัญหายไปส่วนหนึ่งจึงเป็นผลจาก statistical power ที่ลดลง
+สำหรับโมเดลที่มีนัยสำคัญบน test set ทั้งหมด skill score บน origin ที่ตรงกับกริดและที่ไม่ตรงกับกริดไม่แตกต่างกันในระดับที่ตรวจพบได้
+(ตาม bootstrap) ส่วนผลของกริดตรวจพบได้สำหรับ {{ grid_detect(True)|human_th }} {% if grid_all(6) and grid_all(24) %}ที่ระยะ 6 และ 24 ชั่วโมง โมเดล soft ที่เรียนรู้จากข้อมูลทุกตัวดีกว่า persistence อย่างมีนัยสำคัญบน subset ของ origin ที่ตรงกับกริดภายใต้ loss ทั้งสองแบบ{% else %}ที่ระยะ 6 และ 24 ชั่วโมง โมเดลที่เรียนรู้จากข้อมูลดีกว่า persistence ด้วยส่วนต่างที่กว้าง{% endif %}{% if (SOFT | reject("in", better_than(6)) | list | length == 0) and (SOFT | reject("in", better_than(24)) | list | length == 0) %} และบน test set ทั้งหมด โมเดลเหล่านี้ทุกตัวก็ดีกว่าอย่างมีนัยสำคัญเมื่อใช้ squared loss หลังการปรับแก้{% endif %} (ตารางที่ 4)
+{% set sp6 = soft_pairs_sig(6) %}{% set sp24 = soft_pairs_sig(24) %}ในบรรดาโมเดล soft ที่เรียนรู้จากข้อมูล ความแตกต่างรายคู่ที่มีนัยสำคัญ
+(โมเดลแรกของแต่ละคู่มี loss มากกว่า) ได้แก่ {{ sp6|human_th }} ที่ระยะ 6 ชั่วโมง และ {{ sp24|human_th }} ที่ระยะ
+24 ชั่วโมง</p>
+<p class="tcap"><b>ตารางที่ 4</b> การเปรียบเทียบด้วยการทดสอบ Diebold–Mariano ที่คัดเลือกมา บน test set ทั้งหมด (การพยากรณ์จาก seed 0 และ squared loss)
+DM &gt; 0 หมายถึงโมเดลแรกมี loss มากกว่า <i>p</i><sub>Holm</sub> คือค่า p ที่ปรับแก้แบบ Holm โดยนับรวมทุกคู่ที่ horizon นั้น</p>
+<table class="full">
+<thead><tr><th class="l">การเปรียบเทียบ</th>{% for h in (1, 6, 24) %}<th class="num">DM ({{ h }} h)</th><th class="num"><i>p</i></th><th class="num"><i>p</i><sub>Holm</sub></th>{% endfor %}</tr></thead>
+<tbody>
+{% for a, b in [("Persistence", "Ridge"), ("Persistence", "Random Forest"), ("Persistence", "EML-pos"), ("Ridge", "EML-hybrid"),
+                ("Ridge", "EML-pos"), ("Linear", "EML-hybrid"), ("Random Forest", "EML-pos"), ("EML-pure", "EML-pos"),
+                ("EML-pure (snapped)", "EML-pure"), ("EML-pure (snapped)", "Persistence")] %}
+<tr><td class="l">{{ a }} vs {{ b }}</td>{% for h in (1, 6, 24) %}{% set r = dm(h, a, b) %}
+<td class="num">{{ r.stat|f(2) }}</td><td class="num">{{ r.p|pval }}</td><td class="num">{{ r.p_holm|pval }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody></table>
+{% set s6 = seeds_sig(6, "EML-hybrid vs Linear") %}{% set s24 = seeds_sig(24, "EML-hybrid vs Linear") %}
+{% set hm24 = dm(24, "EML-hybrid", "MLP-hybrid") %}{% set la24 = dm(24, "Linear (Adam)", "EML-hybrid") %}
+<p><b>การเปรียบเทียบกับ ridge regression</b> ตารางที่ 5 แสดงกลุ่มการทดสอบเฉพาะแบบ post hoc EML-hybrid มี RMSE ต่ำกว่า
+ridge ในทุก seed ทั้งสาม horizon แต่ผลต่างมีขนาดเล็ก คือ {{ N.h1.vs_ridge["EML-hybrid"].rmse_diff|f(2) }},
+{{ N.h6.vs_ridge["EML-hybrid"].rmse_diff|f(2) }} และ {{ N.h24.vs_ridge["EML-hybrid"].rmse_diff|f(2) }} µg m<sup>−3</sup>
+ที่ระยะ 1, 6 และ 24 ชั่วโมง (seed 0) สำหรับ seed 0 ผลต่างนี้มีนัยสำคัญทางสถิติภายในกลุ่มการทดสอบนี้เฉพาะที่ระยะ 24 ชั่วโมงเท่านั้น (<i>p</i> ที่ปรับแก้แล้ว =
+{{ N.h24.vs_ridge["EML-hybrid"].p_holm|pval }}; paired bootstrap interval [{{ N.h24.vs_ridge["EML-hybrid"].ci_lo|f(2) }},
+{{ N.h24.vs_ridge["EML-hybrid"].ci_hi|f(2) }}]) และเมื่อคำนวณกลุ่มการทดสอบนี้ใหม่สำหรับแต่ละ seed ผลต่างนี้มีนัยสำคัญใน
+{{ ridge_seeds(6, "EML-hybrid") }} จาก 5 seed ที่ระยะ 6 ชั่วโมง และ {{ ridge_seeds(24, "EML-hybrid") }} จาก 5 seed ที่ระยะ 24 ชั่วโมง
+ในกลุ่มการทดสอบรายคู่ทั้งหมด การเปรียบเทียบเดียวกันที่ระยะ 24 ชั่วโมงไม่มีนัยสำคัญ (<i>p</i> ที่ปรับแก้แล้ว =
+{{ dm(24, "Ridge", "EML-hybrid").p_holm|pval }}) ที่ระยะ 24 ชั่วโมง EML-pos ให้ผลดีพอ ๆ กัน
+({{ N.h24.vs_ridge["EML-pos"].rmse_diff|f(2) }}; มีนัยสำคัญใน {{ ridge_seeds(24, "EML-pos") }} จาก 5 seed)
+การ train เฉพาะ linear branch ด้วย training loop ของ EML (Linear (Adam)) ทำให้ RMSE เปลี่ยนไปเมื่อเทียบกับ ridge เท่ากับ
+{{ N.h1.vs_ridge["Linear (Adam)"].rmse_diff|f(2) }}, {{ N.h6.vs_ridge["Linear (Adam)"].rmse_diff|f(2) }} และ
+{{ N.h24.vs_ridge["Linear (Adam)"].rmse_diff|f(2) }} µg m<sup>−3</sup> (มีนัยสำคัญที่ระยะ 6 ชั่วโมงใน
+{{ ridge_seeds(6, "Linear (Adam)") }} จาก 5 seed) ดังนั้นที่ระยะ 1 และ 6 ชั่วโมง ผลต่างที่มีขนาดเท่ากับของ EML-hybrid
+จึงเกิดขึ้นจาก training procedure เพียงอย่างเดียวเช่นกัน แต่ที่ระยะ 24 ชั่วโมงไม่เป็นเช่นนั้น กล่าวคือ ที่ระยะนี้ EML-hybrid ดีกว่า linear branch ของตนเองที่ train ด้วยวิธีเดียวกัน
+(DM = {{ la24.stat|f(2) }}, <i>p</i> ที่ปรับแก้แล้ว = {{ la24.p_holm|pval }} ในกลุ่มการทดสอบรายคู่ทั้งหมด) ประโยชน์เล็กน้อยที่ระยะ 24 ชั่วโมงจึงมาจาก non-linear branch ส่วน MLP branch ขนาดเล็ก (MLP-hybrid) ให้ประโยชน์ในทิศทางเดียวกัน (RMSE เฉลี่ย
+{{ M24["MLP-hybrid"].RMSE|f(2) }} เทียบกับ {{ M24["Ridge"].RMSE|f(2) }} สำหรับ ridge และ {{ M24["EML-hybrid"].RMSE|f(2) }}
+สำหรับ EML-hybrid) และ EML-hybrid กับ MLP-hybrid ไม่แตกต่างกันอย่างมีนัยสำคัญ (DM = {{ hm24.stat|f(2) }}, <i>p</i> =
+{{ hm24.p|pval }}) ดังนั้นข้อมูลจึงแสดงประโยชน์เล็กน้อยของ non-linear correction ที่ระยะ 24 ชั่วโมง แต่ไม่มีหลักฐานว่า EML operator เป็น corrector ที่ดีกว่า corrector ทั่วไป เมื่อคำนวณกลุ่มการทดสอบรายคู่ทั้งหมดใหม่สำหรับแต่ละ seed
+ผลที่ EML-hybrid ดีกว่า OLS อย่างมีนัยสำคัญ{{ "พบใน seed " ~ (s6|human_th) if s6|length > 1 else ("พบใน seed " ~ (s6|human_th) if s6 else "ไม่พบใน seed ใดเลย") }}
+ที่ระยะ 6 ชั่วโมง และ{{ "พบใน seed " ~ (s24|human_th) if s24|length > 1 else ("พบใน seed " ~ (s24|human_th) if s24 else "ไม่พบใน seed ใดเลย") }} ที่ระยะ 24 ชั่วโมง
+ขณะที่ EML-hybrid ไม่เคยดีกว่า ridge อย่างมีนัยสำคัญใน seed ใดเลย</p>
+<p class="tcap"><b>ตารางที่ 5</b> การเปรียบเทียบเฉพาะแบบ post hoc กับ ridge regression (การพยากรณ์จาก seed 0 โดยกำหนดกลุ่มการทดสอบนี้หลังการทบทวนครั้งแรก หัวข้อ 3.3) ΔRMSE = RMSE(โมเดล) − RMSE(ridge) มีหน่วยเป็น µg m<sup>−3</sup> พร้อม paired circular block bootstrap interval ที่ระดับ 95%
+ซึ่งไม่ได้ปรับแก้สำหรับ multiple testing และการทดสอบ DM ใช้การปรับค่า p แบบ Holm ภายในกลุ่มการเปรียบเทียบห้ารายการนี้
+interval ดังกล่าวและผลการทดสอบที่ปรับแก้แล้วอาจให้ข้อสรุปไม่ตรงกัน (เช่น EML-hybrid ที่ระยะ 6 ชั่วโมง)</p>
+<table class="full">
+<thead><tr><th class="l">โมเดล</th>{% for h in (1, 6, 24) %}<th class="num">ΔRMSE ({{ h }} h) [95% CI]</th><th class="num"><i>p</i><sub>Holm</sub></th>{% endfor %}</tr></thead>
+<tbody>
+{% for m in ["EML-hybrid", "EML-pure", "EML-pos", "Linear (Adam)", "MLP-hybrid"] %}
+<tr class="{{ 'eml' if m.startswith('EML') else '' }}"><td class="l">{{ m }}</td>{% for h in (1, 6, 24) %}{% set r = N["h" ~ h].vs_ridge[m] %}
+<td class="num">{{ r.rmse_diff|f(2) }} [{{ r.ci_lo|f(2) }}, {{ r.ci_hi|f(2) }}]{{ "*" if r.lower_every_seed else "" }}</td><td class="num">{{ r.p_holm|pval }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody></table>
+<p class="tnote">* RMSE ต่ำกว่า ridge ในทั้งห้า seed</p>
+<figure>
+  <img src="figures/fig4_dm.png" alt="Pairwise Diebold-Mariano statistics at h = 1" style="width:82%">
+  <figcaption><b>รูปที่ {{ fig("dm") }}</b> ค่าสถิติ Diebold–Mariano แบบรายคู่ที่ปรับแก้แบบ HLN ที่ <i>h</i> = 1 (การพยากรณ์จาก seed 0,
+  squared loss และ test set ทั้งหมด) ค่าบวกหมายถึงโมเดลในแถวมี loss มากกว่า * และ **
+  แสดง <i>p</i> ที่ปรับแก้แบบ Holm &lt; 0.05 และ &lt; 0.01 ตามลำดับ ครอบคลุมทั้ง {{ N.h1.dm|length }} คู่</figcaption>
+</figure>
+
+<h3>4.4 สิ่งที่ต้นไม้ EML เรียนรู้</h3>
+<p><b>การผสมใน hybrid model</b> blend weight α ที่ EML-hybrid เรียนรู้ได้มีค่า {{ mean_of(1, "EML-hybrid", "blend_alpha")|f(2) }}
+ที่ระยะ 1 ชั่วโมง {{ mean_of(6, "EML-hybrid", "blend_alpha")|f(2) }} ที่ระยะ 6 ชั่วโมง และ {{ mean_of(24, "EML-hybrid", "blend_alpha")|f(2) }}
+ที่ระยะ 24 ชั่วโมง weight นี้เพียงลำพังทำให้บทบาทของต้นไม้ดูมากเกินจริง เนื่องจากสเกลของ read-out ของต้นไม้ก็เป็นค่าที่ได้จากการเรียนรู้เช่นกัน
+บน test set ส่วนเบี่ยงเบนมาตรฐานของส่วนที่มาจากต้นไม้ α(<i>s</i>·<i>T</i> + <i>c</i>) มีค่าเพียง
+{{ mean_of(1, "EML-hybrid", "test_branch_std", "eml")|f(3) }} ที่ระยะ 1 ชั่วโมง เทียบกับ
+{{ mean_of(1, "EML-hybrid", "test_branch_std", "linear")|f(3) }} ของ linear branch (หน่วยที่ standardise แล้ว) ส่วนที่ระยะ 6 และ
+24 ชั่วโมง อัตราส่วนเท่ากับ {{ mean_of(6, "EML-hybrid", "test_branch_std", "eml")|f(2) }} :
+{{ mean_of(6, "EML-hybrid", "test_branch_std", "linear")|f(2) }} และ
+{{ mean_of(24, "EML-hybrid", "test_branch_std", "eml")|f(2) }} :
+{{ mean_of(24, "EML-hybrid", "test_branch_std", "linear")|f(2) }} ดังนั้น EML-hybrid จึงเป็น linear model ที่มี non-linear correction ขนาดเล็ก
+ซึ่งสอดคล้องกับหัวข้อ 4.3</p>
+<p><b>โดเมนของอินพุตและความลึก</b> การแปลงอินพุตให้อยู่ในช่วง [1, 2] เป็นการเปลี่ยนแปลงที่ได้ผลมากที่สุดสำหรับต้นไม้แบบ pure ที่ระยะ 1 ชั่วโมง
+การแปลงนี้ลด RMSE จาก {{ M1["EML-pure"].RMSE|f(2) }} เป็น {{ M1["EML-pos"].RMSE|f(2) }} และลด s.d. ระหว่าง seed จาก
+{{ M1["EML-pure"].RMSE_sd|f(2) }} เป็น {{ M1["EML-pos"].RMSE_sd|f(3) }} ส่วนที่ระยะ 24 ชั่วโมง EML-pure อยู่ในกลุ่มโมเดลที่ดีที่สุดอยู่แล้ว
+({{ M24["EML-pure"].RMSE|f(2) }}) และ EML-pos เปลี่ยนแปลงผลเพียงเล็กน้อย และที่ระยะ 6 ชั่วโมง EML-pure ({{ M6["EML-pure"].RMSE|f(2) }}) ใกล้เคียงกับ
+ridge ({{ M6["Ridge"].RMSE|f(2) }}) แต่ด้อยกว่า Random Forest อยู่ {{ (M6["EML-pure"].RMSE - M6["Random Forest"].RMSE)|f(1) }} µg m<sup>−3</sup>
+และ EML-pos ({{ M6["EML-pos"].RMSE|f(2) }}) ปิดช่องว่างดังกล่าวได้
+เมื่อใช้อินพุตที่ standardise แล้ว ต้นไม้ที่ลึกขึ้นช่วยได้ที่ระยะ 1 ชั่วโมง (ตารางที่ 6: {{ DEP["EML-pure-d2"].RMSE|f(2) }} ที่ความลึก 2,
+{{ M1["EML-pure"].RMSE|f(2) }} ที่ความลึก 3 และ {{ DEP["EML-pure-d4"].RMSE|f(2) }} ที่ความลึก 4) แต่แม้ที่ความลึก 4
+ก็ทำได้เพียงเทียบเท่า persistence ส่วน EML-hybrid ไม่ไวต่อความลึก รูปที่ {{ fig("emlw") }}a แสดง softmax weights ของต้นไม้
+EML-pure ที่ train แล้ว อาร์กิวเมนต์ของโหนดส่วนใหญ่ยังคงเป็นส่วนผสมแบบกระจายของ feature จำนวนมาก โดยมีการเลือกที่ชัดเจนเพียงไม่กี่จุด เช่น
+ค่า PM<sub>2.5</sub> ล่าสุด {% set e1 = ep_range(1, "EML-pure") %}{% set e2 = ep_range(1, "EML-hybrid") %}validation loss ที่ระยะ 1 ชั่วโมงมีค่าต่ำสุดหลัง train
+{{ e1[0] }}–{{ e1[1] }} epoch สำหรับ EML-pure และ {{ e2[0] }}–{{ e2[1] }} epoch สำหรับ EML-hybrid (รูปที่ {{ fig("emlw") }}b)</p>
+<p class="tcap"><b>ตารางที่ 6</b> depth ablation ที่ <i>h</i> = 1 (RMSE บน test set ค่าเฉลี่ย ± s.d. จาก seed ห้าค่า
+ค่าที่ความลึก 3 มาจากตารางที่ 2)</p>
+<table>
+<thead><tr><th class="l">รูปแบบ</th><th class="num">ความลึก 2</th><th class="num">ความลึก 3</th><th class="num">ความลึก 4</th></tr></thead>
+<tbody>
+<tr class="eml"><td class="l">EML-hybrid</td><td class="num">{{ DEP["EML-hybrid-d2"]|pm("RMSE") }}</td><td class="num">{{ M1["EML-hybrid"]|pm("RMSE") }}</td><td class="num">{{ DEP["EML-hybrid-d4"]|pm("RMSE") }}</td></tr>
+<tr class="eml"><td class="l">EML-pure</td><td class="num">{{ DEP["EML-pure-d2"]|pm("RMSE") }}</td><td class="num">{{ M1["EML-pure"]|pm("RMSE") }}</td><td class="num">{{ DEP["EML-pure-d4"]|pm("RMSE") }}</td></tr>
+<tr class="eml"><td class="l">EML-pure (snapped)</td><td class="num">{{ DEP["EML-pure-d2 (snapped)"]|pm("RMSE") }}</td><td class="num">{{ M1["EML-pure (snapped)"]|pm("RMSE") }}</td><td class="num">{{ DEP["EML-pure-d4 (snapped)"]|pm("RMSE") }}</td></tr>
+</tbody></table>
+<figure>
+  <img src="figures/fig6_eml.png" alt="EML softmax weights and training curves">
+  <figcaption><b>รูปที่ {{ fig("emlw") }}</b> (a) softmax weights ของอินพุตในต้นไม้ EML-pure ความลึก 3 (seed 0,
+  <i>h</i> = 1) แถวคืออาร์กิวเมนต์ <i>a</i> และ <i>b</i> ของโหนด 0–6 (โหนด 0 คือ root) คอลัมน์คือค่าคงที่, feature ต่าง ๆ และเอาต์พุตของ child node (b) validation MSE ระหว่าง training สำหรับทุก seed ของ EML-pure และ
+  EML-hybrid</figcaption>
+</figure>
+{% set s1 = snap_best(1) %}{% set s6 = snap_best(6) %}{% set s24 = snap_best(24) %}{% set pf = profile() %}{% set F1 = N.h1.formula %}
+<p><b>closed-form expression</b> หลังขั้น hardening, การ train แบบ straight-through และการ snap แล้ว EML-pure จะกลายเป็น exact expression ของ clamped operator ตารางที่ 7 แสดง expression ของ seed ที่มีความคลาดเคลื่อนบน validation set ต่ำสุดสำหรับแต่ละ horizon
+โดย expression ที่ระยะ 1 ชั่วโมงคือ</p>
+<div class="formula">{{ s1.expression }} &nbsp;=&nbsp; {{ s1.simplified|replace("log", "ln")|replace("-", "−")|replace("z_pm25", "z_pm25") }}</div>
+<p>โดย <span class="mono">z_name</span> คือ feature ที่ standardise แล้วและ clip ให้อยู่ในช่วงของ training data การคำนวณ expression นี้ซ้ำให้ค่าพยากรณ์ตรงกับค่าที่บันทึกไว้โดยคลาดเคลื่อนไม่เกิน {{ "0.001" if F1.max_abs_diff_to_stored < 0.001 else (F1.max_abs_diff_to_stored|f(3)) }} µg m<sup>−3</sup>
+เนื่องจาก clamp ในสมการ (3) กฎที่ได้จึงเป็น piecewise function โดย clamp ตามสมการ (3) หรือ output clipping ที่ ±50 มีผลใน
+{{ F1.clamp_share_test|pct }} ของชั่วโมงใน test set ({{ F1.clamp_share_train|pct }} ของชั่วโมงใน training set) รูปที่ {{ fig("formula") }} แสดงการตอบสนองของ expression ต่อความเข้มข้น ณ origin ในชั่วโมงที่ไม่มีฝน ค่าพยากรณ์เพิ่มขึ้นเพียงจาก {{ pf.f10|f(0) }} เป็น {{ pf.f80|f(0) }} µg m<sup>−3</sup> เมื่อค่า ณ
+origin เพิ่มจาก 10 เป็น 80 µg m<sup>−3</sup> และเมื่อค่าถึง {{ pf.first_clamp|f(0) }} µg m<sup>−3</sup> อาร์กิวเมนต์ของลอการิทึมมีค่าไม่เป็นบวก clamp จึงเข้ามามีผล และค่าพยากรณ์กระโดดจาก {{ pf.before|f(0) }} เป็น
+{{ pf.after|f(0) }} µg m<sup>−3</sup> ส่วนเมื่อสูงกว่าประมาณ {{ pf.plateau|f(0) }} µg m<sup>−3</sup> output clipping ทำให้ค่าพยากรณ์คงที่ ({{ pf.top|f(0) }} µg m<sup>−3</sup>) expression นี้สั้นและ exact แต่ไม่ใช่กฎที่มีลักษณะคล้าย persistence
+และ RMSE บน test set ({{ s1.rmse|f(2) }}) แย่กว่า persistence ({{ M1["Persistence"].RMSE|f(2) }}) ส่วนที่ระยะ 6 และ
+24 ชั่วโมง clamp หรือ output clipping มีผลใน {{ N.h6.formula.clamp_share_test|pct }} และ
+{{ N.h24.formula.clamp_share_test|pct }} ของชั่วโมงใน test set (output clipping เพียงอย่างเดียวมีผลใน
+{{ N.h24.formula.output_clip_share_test|pct }} ของชั่วโมงใน test set ที่ระยะ 24 ชั่วโมง) ที่ระยะ 6 และ 24 ชั่วโมง ต้นไม้ที่ snap แล้วมี skill score เฉลี่ยเป็นบวกเล็กน้อย
+({{ M6["EML-pure (snapped)"].Skill|f(2) }} และ {{ M24["EML-pure (snapped)"].Skill|f(2) }} หรือประมาณ
+{{ (100 * M6["EML-pure (snapped)"].Skill / M6["EML-pure"].Skill)|round|int }}% และ
+{{ (100 * M24["EML-pure (snapped)"].Skill / M24["EML-pure"].Skill)|round|int }}% ของ skill score ของต้นไม้แบบ soft ตามลำดับ) แต่ skill score นี้ไม่มีนัยสำคัญทางสถิติเมื่อเทียบกับ persistence (seed 0: <i>p</i> = {{ dm(6, "EML-pure (snapped)", "Persistence").p|pval }} และ
+{{ dm(24, "EML-pure (snapped)", "Persistence").p|pval }}) ส่วนที่ระยะ 1 ชั่วโมง ต้นไม้เหล่านี้แย่กว่า persistence
+การ snap EML-pos ล้มเหลว เพราะในโดเมนบวก ต้นไม้ one-hot ที่ exponent ที่ root เป็น exp ซ้อนอีกชั้นจะให้ค่าเกินขอบเขต output clipping สำหรับทุกอินพุต ดังนั้นต้นไม้ EML-pos ที่ snap แล้วส่วนใหญ่จึงให้ค่า training mean ในทุกชั่วโมง (RMSE
+{{ M1["EML-pos (snapped)"]|pm("RMSE") }} ที่ระยะ 1 ชั่วโมง)</p>
+<figure>
+  <img src="figures/fig10_formula.png" alt="Response of the snapped 1-h formula to origin PM2.5" style="width:62%">
+  <figcaption><b>รูปที่ {{ fig("formula") }}</b> การตอบสนองของ expression EML-pure ที่ snap แล้วสำหรับระยะ 1 ชั่วโมง (seed {{ s1.seed }}) ต่อค่า PM<sub>2.5</sub> ณ origin ในชั่วโมงที่ไม่มีฝน โดยให้อินพุตอื่นทั้งหมดเท่ากับค่ามัธยฐานของ training data จุดสีเข้มแสดงอินพุตที่ clamp ตามสมการ (3) มีผลอยู่ เส้นจุดแสดง persistence</figcaption>
+</figure>
+<p class="tcap"><b>ตารางที่ 7</b> expression EML-pure ที่ snap แล้ว (seed ที่มี validation MSE ต่ำสุดในห้าค่า) และ
+RMSE บน test set ตัวแปรคือ feature ที่ standardise แล้ว โดยละ affine read-out <i>s</i>·<i>T</i> + <i>c</i> ไว้ Clamp:
+สัดส่วนของชั่วโมงใน test set ที่ clamp ตามสมการ (3) อย่างน้อยหนึ่งจุดหรือ output clipping ที่ ±50 มีผล</p>
+<table class="full">
+<thead><tr><th class="l">h</th><th class="l">Expression</th><th class="num">Seed</th><th class="num">Clamp</th><th class="num">Test RMSE</th><th class="num">Persistence</th></tr></thead>
+<tbody>
+{% for h, s, M in [(1, s1, M1), (6, s6, M6), (24, s24, M24)] %}
+<tr><td class="l">{{ h }} h</td><td class="l mono" style="font-size:7.2pt">{{ s.expression }}</td><td class="num">{{ s.seed }}</td>
+<td class="num">{{ N["h" ~ h].formula.clamp_share_test|pct }}</td><td class="num">{{ s.rmse|f(2) }}</td><td class="num">{{ M["Persistence"].RMSE|f(2) }}</td></tr>
+{% endfor %}
+</tbody></table>
+
+<h3>4.5 robustness ของผลลัพธ์</h3>
+{% set f3 = N.cv_h1.folds.fold3 %}
+<p><b>expanding-window evaluation</b> ตารางที่ 8 และรูปที่ {{ fig("cv") }} ทำการเปรียบเทียบที่ระยะ 1 ชั่วโมงซ้ำบนห้า fold ที่ต่อเนื่องกัน
+Random Forest มี RMSE ต่ำสุดในสี่จากห้า fold (อันดับเฉลี่ย
+{{ CV["Random Forest"].mean_rank|f(1) }}) ตามด้วย LightGBM ({{ CV["LightGBM"].mean_rank|f(1) }}) และ ridge
+({{ CV["Ridge"].mean_rank|f(1) }}) โดย ridge และ Random Forest ดีกว่า persistence ในทุก fold EML-hybrid ซึ่งมี
+RMSE เฉลี่ยต่ำสุดบน main test set ได้อันดับเฉลี่ย {{ CV["EML-hybrid"].mean_rank|f(1) }} โมเดลนี้แย่กว่า persistence ในสี่จากห้า fold และมี RMSE เฉลี่ย ({{ CV["EML-hybrid"].mean|f(2) }}) สูงกว่า RMSE เฉลี่ยของ persistence ({{ CV["Persistence"].mean|f(2) }}) EML-pos ({{ CV["EML-pos"].mean|f(2) }}) ใกล้เคียงกับ persistence ส่วน
+EML-pure ({{ CV["EML-pure"].mean|f(2) }}) แย่กว่า persistence ทั้งนี้ fold 3 ({{ f3.test_start[:10] }} ถึง {{ f3.test_end[:10] }}) เป็นช่วงที่ผันผวนที่สุดในชุดข้อมูล และครอบคลุมเดือนที่มีมลพิษสูงที่สุดของชุดข้อมูล (พฤศจิกายน 2023) โมเดลทุกตัวทำได้แย่ที่สุดในช่วงนี้ และต้นไม้แบบ exponential ได้รับผลกระทบมากที่สุด
+{% set fd1 = N.cv_h1.folds.fold1 %}เนื่องจากใช้ seed เพียงค่าเดียวต่อ fold และไม่มีการทดสอบทางสถิติราย fold ผลเหล่านี้จึงเป็นผลเชิงพรรณนา และ fold สุดท้ายครอบคลุม main test set ด้วย
+อย่างไรก็ตาม ผลเหล่านี้ไม่ได้บ่งชี้ว่าส่วนต่างเล็กน้อยของ EML-hybrid บน main test set จะยังคงอยู่ในช่วงเวลาอื่น
+fold แรกซึ่ง train ด้วยข้อมูลประมาณเจ็ดเดือน ({{ fd1.train_start[:10] }} ถึง {{ fd1.test_start[:10] }}) ทำให้ต้นไม้ EML เสียเปรียบเป็นพิเศษ</p>
+<p class="tcap"><b>ตารางที่ 8</b> expanding-window evaluation ที่ <i>h</i> = 1 (RMSE ของ seed 0 โดยเลือก hyperparameter ใหม่ในทุก fold) อันดับเฉลี่ยคือค่าเฉลี่ยของอันดับในห้า fold (1 = ดีที่สุด)</p>
+<table class="full">
+<thead><tr><th class="l">โมเดล</th>{% for k in range(1, 6) %}<th class="num">Fold {{ k }}</th>{% endfor %}<th class="num">ค่าเฉลี่ย</th><th class="num">s.d.</th><th class="num">อันดับเฉลี่ย</th></tr></thead>
+<tbody>
+{% for m in MODELS if m in CV %}{% set r = CV[m] %}
+<tr class="{{ 'eml' if m.startswith('EML') else '' }}"><td class="l">{{ m }}</td>{% for k in range(1, 6) %}<td class="num">{{ r["fold" ~ k]|f(2) }}</td>{% endfor %}
+<td class="num">{{ r.mean|f(2) }}</td><td class="num">{{ r.sd|f(2) }}</td><td class="num">{{ r.mean_rank|f(1) }}</td></tr>
+{% endfor %}
+</tbody></table>
+<figure>
+  <img src="figures/fig7_cv.png" alt="Expanding-window RMSE by fold" style="width:80%">
+  <figcaption><b>รูปที่ {{ fig("cv") }}</b> RMSE ของแต่ละโมเดลในห้า fold ของ expanding-window evaluation ที่
+  <i>h</i> = 1</figcaption>
+</figure>
+{% set NS = N.forecast_h1_allcov_noclip.seed_rmse["EML-hybrid"] %}
+<p><b>covariate ที่เป็นก๊าซและ input clipping</b> การเพิ่ม CO, NO<sub>2</sub>, O<sub>3</sub> และ SO<sub>2</sub> ทำให้
+RMSE ของ linear model, tree ensemble, MLP และ EML-hybrid เปลี่ยนไปน้อยกว่า 0.1 µg m<sup>−3</sup> (ridge
+{{ ALL["Ridge"].RMSE|f(2) }} เทียบกับ {{ M1["Ridge"].RMSE|f(2) }}, Random Forest {{ ALL["Random Forest"].RMSE|f(2) }} เทียบกับ
+{{ M1["Random Forest"].RMSE|f(2) }}, EML-hybrid {{ ALL["EML-hybrid"].RMSE|f(2) }} เทียบกับ {{ M1["EML-hybrid"].RMSE|f(2) }})
+แต่ทำให้ RMSE ของ LSTM เพิ่มจาก {{ M1["LSTM"].RMSE|f(2) }} เป็น {{ ALL["LSTM"].RMSE|f(2) }} และของ EML-pure เพิ่มจาก
+{{ M1["EML-pure"].RMSE|f(2) }} เป็น {{ ALL["EML-pure"].RMSE|f(2) }} หากไม่ clip ให้อยู่ในช่วงของ training data ก๊าซเหล่านี้จะเผยให้เห็นจุดอ่อนของโมเดลแบบ exponential โดยในเดือนเมษายนและต้นเดือนพฤษภาคม 2025 SO<sub>2</sub> มีค่าสูงถึง
+{{ X.so2_test_max|f(0) }} µg m<sup>−3</sup> ซึ่งประมาณสองเท่าของค่าสูงสุดใน training data ({{ X.so2_train_max|f(0) }}) และค่าพยากรณ์ของ EML-hybrid จากสามในห้า seed diverge (รูปที่ {{ fig("noclip") }}) ทำให้ RMSE เป็น
+{{ NOCLIP["EML-hybrid"]|pm("RMSE") }} (แต่ละ seed อยู่ระหว่าง {{ NS.values()|min|f(1) }}–{{ NS.values()|max|f(1) }}) EML-pure เสื่อมลงเป็น {{ NOCLIP["EML-pure"].RMSE|f(2) }} ส่วน tree ensemble ไม่ได้รับผลกระทบ ({{ NOCLIP["Random Forest"].RMSE|f(2) }})
+เนื่องจากค่าพยากรณ์ของ tree ensemble เป็น piecewise-constant จึง extrapolate ไม่ได้ และ ridge เสื่อมลงเพียงเล็กน้อย
+({{ NOCLIP["Ridge"].RMSE|f(2) }})</p>
+<figure>
+  <img src="figures/fig9_noclip.png" alt="Monthly RMSE with and without input clipping">
+  <figcaption><b>รูปที่ {{ fig("noclip") }}</b> RMSE รายเดือนบน test set ที่ <i>h</i> = 1 ใน sensitivity run ที่รวม covariate ที่เป็นก๊าซ (a) เมื่อ clip อินพุตให้อยู่ในช่วงของ training data และ (b) เมื่อไม่ clip (seed 0, log scale)</figcaption>
+</figure>
+{% set pos_grid = [] %}{% for m in LEARN if sub_row(1, m).Skill_knot_origin > 0 %}{% set _ = pos_grid.append(m) %}{% endfor %}
+{% set neg_grid = [] %}{% for m in LEARN if sub_row(1, m).Skill_knot_origin <= 0 and sub_row(1, m).Skill_all > 0 %}{% set _ = neg_grid.append(m) %}{% endfor %}
+{% set drops = [] %}{% for m in LEARN %}{% set _ = drops.append([sub_row(1, m).Skill_all - sub_row(1, m).Skill_knot_origin, m]) %}{% endfor %}{% set drops = drops | sort(reverse=true) %}
+{% set ns = [] %}{% for m in LEARN %}{% set _ = ns.append([sub_row(1, m).Skill_no_spike, m]) %}{% endfor %}{% set ns = ns | sort(reverse=true) %}
+<p><b>ชั่วโมงที่ถูก interpolate, spike และชั่วโมงที่มีมลพิษสูง</b> ตารางที่ 9 คำนวณ skill score ใหม่บน subset สองชุด
+เมื่อประเมินบน origin ที่ตรงกับกริด skill score ที่ระยะ 1 ชั่วโมงของทุกโมเดลลดลง โดย {{ neg_grid|human_th }} ลดลงจนแย่กว่า persistence
+ส่วน skill score ของ EML-pure ยิ่งลดลงไปอีก และ {{ pos_grid|human_th }} ยังคงมี skill score เป็นบวกเล็กน้อย (ridge {{ sub_row(1, "Ridge").Skill_knot_origin|f(3) }},
+EML-hybrid {{ sub_row(1, "EML-hybrid").Skill_knot_origin|f(3) }})
+{{ drops[0][1] }}, {{ drops[1][1] }} และ {{ drops[2][1] }} ลดลงมากที่สุด ({{ drops[2][0]|f(2) }}–{{ drops[0][0]|f(2) }}) และ linear model ลดลงน้อยที่สุด
+ส่วนที่ระยะ 6 และ 24 ชั่วโมง subset นี้เปลี่ยนแปลงผลเพียงเล็กน้อย subset ที่สองตัดชั่วโมงใน test set
+{{ N.h1.subsets_n.all - N.h1.subsets_n.no_spike }} ชั่วโมงที่ถูกระบุว่าเป็น spike ช่วงสั้นออก subset นี้คัดเลือกโดยใช้ observed series
+ซึ่งรวมถึงชั่วโมงในเวลาถัดไปด้วย จึงมีข้อควรระวังเดียวกับที่อภิปรายด้านล่าง เมื่อไม่รวมชั่วโมงเหล่านี้ ความคลาดเคลื่อนทั้งหมดลดลงและการจัดอันดับที่ระยะ
+1 ชั่วโมงเปลี่ยนไป โดย {{ ns[0][1] }}, {{ ns[1][1] }} และ {{ ns[2][1] }} มี skill score สูงที่สุด ดังนั้นการจัดอันดับที่ระยะ 1 ชั่วโมงบน test set ทั้งหมดในกลุ่มโมเดลอันดับต้น ๆ
+จึงขึ้นอยู่กับชั่วโมงที่มี spike เพียงไม่กี่ชั่วโมง นอกจากนี้ ยังพิจารณาชั่วโมงใน test set
+{{ N.h1.regime_n["y>=P90"] }} ชั่วโมงที่มีค่าเท่ากับหรือสูงกว่าเปอร์เซ็นไทล์ที่ 90 ({{ N.h1.regime_n.P90|f(0) }}
+µg m<sup>−3</sup>) ในชั่วโมงเหล่านี้ linear model และ EML-hybrid มี RMSE ที่ระยะ 1 ชั่วโมงต่ำที่สุด ({{ G1["Ridge"]["y>=P90"]|f(1) }}
+และ {{ G1["EML-hybrid"]["y>=P90"]|f(1) }} ขณะที่ Random Forest มีค่า {{ G1["Random Forest"]["y>=P90"]|f(1) }} และ persistence มีค่า
+{{ G1["Persistence"]["y>=P90"]|f(1) }}) เนื่องจาก subset นี้คัดเลือกตามผลลัพธ์ที่สังเกตได้ การจัดอันดับลักษณะนี้จึงเอื้อต่อการพยากรณ์ที่ bias ไปทางค่าสูง และไม่ควรตีความว่าเป็นการเปรียบเทียบคุณภาพของการพยากรณ์
+{{ cite('lerch') }} รูปที่ {{ fig("ts") }} แสดงว่าในสัปดาห์ที่มีมลพิษสูงที่สุดของ test set ค่าพยากรณ์ติดตามการขึ้นลงของค่าสังเกต
+โดยตามหลังค่าจริงประมาณหนึ่งชั่วโมง ซึ่งคล้ายกับ persistence มาก</p>
+<p class="tcap"><b>ตารางที่ 9</b> MSE skill score เทียบกับ persistence บน subset สำหรับการประเมิน (seed 0) <i>ทั้งหมด</i>: test set ทั้งหมด <i>กริด</i>: origin ที่ตรงกับกริดทุก 3 ชั่วโมงตามเวลา UTC ({{ N.h1.subsets_n.knot_origin }} ชั่วโมงที่ระยะ 1 ชั่วโมง) <i>ไม่รวม spike</i>:
+ตัด spike ช่วงสั้นออก</p>
+<table class="full">
+<thead><tr><th class="l" rowspan="2">โมเดล</th>{% for h in (1, 6, 24) %}<th colspan="3">h = {{ h }} h</th>{% endfor %}</tr>
+<tr>{% for h in (1, 6, 24) %}<th class="num">ทั้งหมด</th><th class="num">กริด</th><th class="num">ไม่รวม spike</th>{% endfor %}</tr></thead>
+<tbody>
+{% for m in MODELS if m not in ("Persistence", "Seasonal naive") %}
+<tr class="{{ 'eml' if m.startswith('EML') else '' }}"><td class="l">{{ m }}</td>{% for h in (1, 6, 24) %}{% set r = sub_row(h, m) %}
+<td class="num">{{ r.Skill_all|f(3) }}</td><td class="num">{{ r.Skill_knot_origin|f(3) }}</td><td class="num">{{ r.Skill_no_spike|f(3) }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody></table>
+<figure>
+  <img src="figures/fig5_timeseries.png" alt="Observed and forecast PM2.5 in two test weeks">
+  <figcaption><b>รูปที่ {{ fig("ts") }}</b> ค่า PM<sub>2.5</sub> ที่สังเกตได้และค่าพยากรณ์จาก seed 0 ที่ <i>h</i> = 1 ใน (a) สัปดาห์ที่มีมลพิษสูงที่สุด และ (b) สัปดาห์ที่สะอาดที่สุดของ test set</figcaption>
+</figure>

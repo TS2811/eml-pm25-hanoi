@@ -1,0 +1,6 @@
+@import url("style.css");
+/* Thai edition: Latin text keeps the serif face, Thai glyphs fall back to Leelawadee / Tahoma. */
+html { font-family: "Charter", "Georgia", "Leelawadee", "Leelawadee UI", "Tahoma", serif; line-height: 1.62; }
+p, li, figcaption, .tcap, .abstract p { text-align: left; hyphens: none; line-break: auto; word-break: normal; }
+h1.title { line-height: 1.35; }
+.refs li { text-align: left; }

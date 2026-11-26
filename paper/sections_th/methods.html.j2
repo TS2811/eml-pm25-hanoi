@@ -1,0 +1,327 @@
+{# Sections 2-3: data and methods (Thai). Numbers come from numbers.json via the N context. Line breaks inside prose sit only where a space belongs, because HTML renders a newline as a space. #}
+{% set B1 = N.h1.block %}{% set X = N.data_extra %}{% set Q = N.data.qc %}
+<h2>2. ข้อมูล</h2>
+<h3>2.1 พื้นที่ ช่วงเวลา และตัวแปร</h3>
+<p>การศึกษานี้ใช้ข้อมูลรายชั่วโมงของกรุงฮานอย ประเทศเวียดนาม (เวลาท้องถิ่น UTC+7 ไม่มีการปรับเวลาออมแสง) ตั้งแต่ {{ N.data.first[:10] }} ถึง
+{{ N.data.last[:10] }}
+ข้อมูลดังกล่าวดาวน์โหลดเมื่อวันที่ 8 พฤษภาคม 2026 ในรูปไฟล์ CSV รายปีจำนวนสี่ไฟล์ จากชุดข้อมูลสาธารณะบน Kaggle ชื่อ
+<i>AQI in Hanoi 2022-2025</i> (Version 1 เผยแพร่เมื่อวันที่ 31 กรกฎาคม 2025 ภายใต้ MIT license) {{ cite('data') }}
+ชุดข้อมูลไม่ได้ระบุว่าค่าที่บันทึกไว้ได้มาอย่างไร
+หัวข้อ 2.2 แสดงว่าค่าเหล่านี้มีลักษณะคล้ายค่า composite ระดับเมืองจากกลุ่มแหล่งข้อมูลที่เปลี่ยนแปลงไปตามเวลา
+และบางส่วนผ่าน interpolation ตามเวลา มากกว่าจะเป็นค่าที่อ่านได้จากสถานีตรวจวัดเพียงสถานีเดียว
+แต่ละ record ประกอบด้วยความเข้มข้นของ PM<sub>2.5</sub>, PM<sub>10</sub>, CO, NO<sub>2</sub>, O<sub>3</sub> และ SO<sub>2</sub>
+ดัชนีคุณภาพอากาศ และตัวแปรอุตุนิยมวิทยา ได้แก่ อุณหภูมิ ความชื้นสัมพัทธ์ ความเร็วลม ความกดอากาศที่พื้นผิว ปริมาณเมฆปกคลุม
+ปริมาณฝน และดัชนีรังสียูวี
+target คือความเข้มข้นเชิงมวลของ PM<sub>2.5</sub> (µg m<sup>−3</sup>)
+ไม่ใช้ดัชนีคุณภาพอากาศและดัชนีรังสียูวีเป็น feature
+เนื่องจากดัชนีคุณภาพอากาศคำนวณจากความเข้มข้นของสารมลพิษเอง ส่วนดัชนีรังสียูวีมีข้อมูลซ้ำซ้อนกับ calendar feature และตัวแปรเมฆเป็นส่วนใหญ่</p>
+<p>รูปที่ {{ fig("data") }} สรุปลักษณะของ series
+PM<sub>2.5</sub> มี persistence สูง (autocorrelation ที่ lag 1 ชั่วโมงเท่ากับ
+{{ N.data.pm25_lag1_autocorr|f(2) }} และที่ lag 24 ชั่วโมงเท่ากับ {{ N.data.pm25_lag24_autocorr|f(2) }}) และมีรูปแบบตามฤดูกาล
+โดยความเข้มข้นสูงที่สุดในช่วงเดือนพฤศจิกายนถึงเมษายน และต่ำที่สุดในช่วงเดือนพฤษภาคมถึงกันยายน
+เดือนที่มีมลพิษสูงที่สุดในช่วงข้อมูลคือพฤศจิกายน
+2023 (ค่าเฉลี่ย {{ X.monthly_mean_pm25["2023-11"]|f(0) }} µg m<sup>−3</sup>) รองลงมาคือมกราคม 2025
+({{ X.monthly_mean_pm25["2025-01"]|f(0) }} µg m<sup>−3</sup>)</p>
+<figure>
+  <img src="figures/fig1_data.png" alt="PM2.5 series, monthly distribution and diurnal cycle">
+  <figcaption><b>รูปที่ {{ fig("data") }}.</b> ค่า PM<sub>2.5</sub> รายชั่วโมงในกรุงฮานอย (หลังการควบคุมคุณภาพข้อมูล)
+  (a) ค่ารายชั่วโมงและค่าเฉลี่ยรายวัน พร้อมแสดง training set, validation set และ test set ตามลำดับเวลา
+  (b) การแจกแจงรายเดือน (box: IQR; whisker: 1.5×IQR; ไม่แสดง outlier)
+  (c) วัฏจักรรายวันเฉลี่ยพร้อมแถบ IQR</figcaption>
+</figure>
+
+<h3>2.2 การควบคุมคุณภาพข้อมูล</h3>
+<p><b>โครงสร้างของ record.</b> ไฟล์ทั้งสี่ใช้ตัวพิมพ์ใหญ่และตัวพิมพ์เล็กในชื่อคอลัมน์ไม่สอดคล้องกัน (เช่น
+<span class="mono">Country Code</span> กับ <span class="mono">Country code</span>) ซึ่งผู้วิจัยได้ปรับให้เป็นรูปแบบเดียวกัน
+มี timestamp ห้าค่าที่ปรากฏสองครั้ง ทุกค่าเป็นเวลา 00:00 น. ตามเวลาท้องถิ่นของวันแรกของเดือน
+และไม่มีคู่ใดที่เหมือนกันทุกประการ โดยข้อมูลอุตุนิยมวิทยาตรงกันทั้งห้าคู่
+สี่คู่แตกต่างกันในสารมลพิษที่เป็นก๊าซอย่างน้อยหนึ่งชนิดได้มากถึงสี่เท่า และคู่ของวันที่
+1 ธันวาคม 2024 แตกต่างกันในค่า PM<sub>2.5</sub> (66.67 เทียบกับ 72.33 µg m<sup>−3</sup>)
+สำหรับชั่วโมงที่ซ้ำกัน ผู้วิจัยใช้ค่าเฉลี่ยของคู่ record
+record ทั้งหมดถูกนำมาวางบนกริดรายชั่วโมงที่สมบูรณ์จำนวน {{ "{:,}".format(N.data.hours) }} ชั่วโมง
+ชั่วโมงที่ขาดหายคงไว้เป็นช่องว่างโดยไม่ interpolate เพื่อให้ lag feature ทุกตัวอ้างอิงเวลาตามนาฬิกาที่ถูกต้อง</p>
+<p>ลักษณะของค่าข้อมูลแสดงว่า series นี้ไม่ได้มาจากสถานีตรวจวัดเพียงสถานีเดียว ค่า PM<sub>2.5</sub> ส่วนใหญ่เป็นจำนวนเต็ม
+ในปี 2022 ค่าที่ไม่ใช่จำนวนเต็มมีเพียงเศษส่วนที่มีตัวส่วนเป็นสาม ซึ่งเกิดจาก interpolation ตามเวลาที่จะอธิบายต่อไป
+ขณะที่ในช่วงเดือนกุมภาพันธ์ถึงกันยายน 2024 (ยกเว้นเดือนสิงหาคม) ค่าส่วนใหญ่เป็นเศษส่วนที่มีตัวส่วนได้ถึง 12
+ซึ่งเป็นลักษณะที่คาดได้จากค่าเฉลี่ยของแหล่งข้อมูลที่มีจำนวนไม่คงที่
+(สัดส่วนของค่าที่เป็นจำนวนเต็มลดลงจาก {{ X.pm25_integer_share_by_month["2024-01"]|pct }} ในเดือนมกราคม
+เหลือ {{ X.pm25_integer_share_by_month["2024-02"]|pct }} ในเดือนกุมภาพันธ์ 2024 และกลับมาอยู่ที่
+{{ X.pm25_integer_share_by_month["2024-10"]|pct }} ในเดือนตุลาคม)
+ในข้อมูลบางช่วง ค่าของชั่วโมงที่อยู่ระหว่างจุดกริด 00, 03,
+06, … ตามเวลา UTC อยู่บนเส้นตรงที่เชื่อมค่าของจุดกริดข้างเคียงพอดี
+ค่าเหล่านี้ถูก interpolate ภายหลัง จึงขึ้นอยู่กับค่าของจุดกริดถัดไป
+ใน test set ลักษณะนี้พบใน
+{{ X.interp_share_test.PM25|pct }} ของค่า PM<sub>2.5</sub> ที่ไม่ได้อยู่บนจุดกริด และ covariate ก็มีโครงสร้างเดียวกัน
+(อุณหภูมิ {{ X.interp_share_test.Temperature|pct }} ความชื้นสัมพัทธ์ {{ X.interp_share_test["Relative Humidity"]|pct }}
+ความเร็วลม {{ X.interp_share_test["Wind Speed"]|pct }} และปริมาณเมฆปกคลุม {{ X.interp_share_test.Clouds|pct }}
+โดยพิจารณาเฉพาะส่วนที่ค่าไม่คงที่ และใช้ tolerance 0.02)
+ในข้อมูลจำนวนมาก PM<sub>10</sub> ไม่ใช่ค่าตรวจวัดที่เป็นอิสระ
+ใน {{ X.pm10_derived_by_year["2022"]|pct }}, {{ X.pm10_derived_by_year["2023"]|pct }},
+{{ X.pm10_derived_by_year["2024"]|pct }} และ {{ X.pm10_derived_by_year["2025"]|pct }} ของชั่วโมงในปี 2022–2025 ตามลำดับ
+ค่า PM<sub>10</sub> เท่ากับ PM<sub>2.5</sub>/0.8 ที่ปัดเศษให้ละเอียดถึง 0.1 µg m<sup>−3</sup> และเกือบทุกครั้งคำนวณจากค่า
+PM<sub>2.5</sub> ที่เป็นจำนวนเต็ม
+และในอีก {{ X.pm10_equal_by_year["2022"]|pct(1) }},
+{{ X.pm10_equal_by_year["2023"]|pct(1) }}, {{ X.pm10_equal_by_year["2024"]|pct(1) }} และ
+{{ X.pm10_equal_by_year["2025"]|pct(1) }} ตามลำดับ ค่า PM<sub>10</sub> เท่ากับ PM<sub>2.5</sub> พอดี
+รูปแบบทั้งสองบ่งชี้ว่าผู้ให้บริการข้อมูลเติมค่า PM<sub>10</sub> จาก
+PM<sub>2.5</sub> และสัดส่วนของค่าที่ถูกเติมแตกต่างกันระหว่าง training set ({{ X.pm10_filled_by_block.train|pct }})
+และ test set ({{ X.pm10_filled_by_block.test|pct }})</p>
+<p><b>เกณฑ์การควบคุมคุณภาพข้อมูล.</b> ก่อนสร้าง feature ใด ๆ ผู้วิจัยกำหนดให้ค่าต่อไปนี้เป็น missing value โดยใช้เกณฑ์ตามลำดับดังนี้
+(จำนวนในแต่ละข้อไม่รวมค่าที่ถูกตัดออกไปแล้วโดยเกณฑ์ก่อนหน้า)
+(i) ค่า CO ที่เท่ากับ 10 µg m<sup>−3</sup> พอดี ซึ่งเป็นค่าคงที่ที่ปรากฏเป็นระยะตั้งแต่ปลายปี 2023 และพบใน
+{{ X.co_placeholder_by_month_2025["2025-03"]|pct }}–{{ X.co_placeholder_by_month_2025["2025-02"]|pct }} ของชั่วโมงในเดือนมกราคม–มีนาคม
+2025 (รวม {{ "{:,}".format(Q["placeholder:CO"]) }} ชั่วโมง คิดเป็น {{ N.data.co_placeholder_by_year["2025"]|pct }}
+ของชั่วโมงในปี 2025)
+(ii) ค่า PM<sub>10</sub> ที่คงที่เท่ากับ 1103 µg m<sup>−3</sup> ({{ Q["cap:PM10"] }} ชั่วโมงในเดือนเมษายน
+2024 เป็นช่วงต่อเนื่องยาวได้ถึง 40 ชั่วโมง ทุกชั่วโมงมี AQI = 500 ขณะที่ PM<sub>2.5</sub> ยังต่ำกว่า 80 µg m<sup>−3</sup>)
+(iii) ค่าของสารมลพิษที่ซ้ำกันติดต่อกันตั้งแต่หกค่าขึ้นไป ซึ่งบ่งชี้ว่าเป็น record ที่ค้างไม่อัปเดต (CO
+{{ Q["flatline6h:CO"] }}, NO<sub>2</sub> {{ Q["flatline6h:NO2"] }}, O<sub>3</sub> {{ Q["flatline6h:O3"] }},
+SO<sub>2</sub> {{ "{:,}".format(Q["flatline6h:SO2"]) }}, PM<sub>10</sub> {{ Q["flatline6h:PM10"] }} และ
+PM<sub>2.5</sub> {{ Q["flatline6h:PM25"] }} ชั่วโมง)
+และ (iv) ค่าอุณหภูมิ ความชื้น หรือความกดอากาศที่ซ้ำกันติดต่อกันตั้งแต่ 24 ชั่วโมงขึ้นไป (ความกดอากาศ {{ Q["flatline24h:Pressure"] }} ชั่วโมง)
+หลังจากใช้เกณฑ์เหล่านี้ ช่องว่างไม่เกิน 3 ชั่วโมงใน covariate อุตุนิยมวิทยาและ PM<sub>10</sub> จะถูก forward-fill
+ซึ่งไม่ใช้ข้อมูลในอนาคตเลย ส่วนแถวที่ยังขาดอินพุตจะถูกตัดออก
+spike ช่วงสั้นของ PM<sub>2.5</sub> ที่ยาวหนึ่งถึงสามชั่วโมง (สูงถึง
+{{ N.data.describe[0]["max"]|f(0) }} µg m<sup>−3</sup> โดยมีการเปลี่ยนแปลงระหว่างชั่วโมงติดกันเกิน 300 µg m<sup>−3</sup>)
+ยังคงไว้ใน target เพราะการพยากรณ์ในการใช้งานจริงต้องรับมือกับค่าเหล่านี้
+อย่างไรก็ตาม ผู้วิจัยรายงานผลทั้งกรณีที่รวมและไม่รวมค่าเหล่านี้ (หัวข้อ 4.5)</p>
+<p><b>สารมลพิษร่วมที่เป็นก๊าซ.</b> series ของ CO, SO<sub>2</sub>, NO<sub>2</sub> และ O<sub>3</sub>
+มีการเปลี่ยนระดับแบบขั้นบันไดที่ตรงกับรอยต่อของเดือนตามปฏิทิน (รูปที่ {{ fig("qc") }})
+ตัวอย่างเช่น ค่ามัธยฐานรายเดือนของ CO เพิ่มขึ้นสิบเท่าจากเดือนมกราคมถึงกุมภาพันธ์ 2024
+และ SO<sub>2</sub> ลดลงหนึ่ง order of magnitude ในเดือนเดียวกัน
+การเปลี่ยนแบบขั้นบันไดลักษณะนี้สะท้อนการเปลี่ยนแปลงของเครื่องมือวัด แหล่งข้อมูลที่นำมารวม หรือกระบวนการประมวลผล
+ไม่ใช่การเปลี่ยนแปลงของบรรยากาศ
+เดือนเดียวกันนี้ยังตรงกับการเปลี่ยนแปลงของค่า composite PM<sub>2.5</sub> ที่อธิบายข้างต้น
+ซึ่งกินเวลาครอบคลุมตอนท้ายของ training set และประมาณครึ่งหนึ่งของ validation set
+มากกว่าหนึ่งในสาม ({{ X.co_placeholder_by_block.test|pct }}) ของชั่วโมงใน test set มี placeholder ของ CO
+เทียบกับ {{ X.co_placeholder_by_block.train|pct(1) }} ของชั่วโมงใน training set
+เนื่องจากปัญหาที่บันทึกไว้ข้างต้น การวิเคราะห์หลักจึงใช้เฉพาะ covariate อุตุนิยมวิทยาและ PM<sub>10</sub>
+ส่วน sensitivity run เพิ่มก๊าซทั้งสี่ชนิดเข้าไป
+โดยค่าที่ถูก flag จากการควบคุมคุณภาพข้อมูลจะถูก forward-fill จากค่าที่ใช้ได้ล่าสุด
+ผู้วิจัยคง PM<sub>10</sub> ไว้แม้ว่าค่าส่วนใหญ่จะคำนวณมาจาก PM<sub>2.5</sub>
+เนื่องจากเป็นส่วนหนึ่งของ feature set ในฉบับร่างก่อนหน้า และจำเป็นต่อการทำซ้ำ nowcast setting ของฉบับร่างนั้น
+tree ensemble พึ่งพาตัวแปรนี้มาก (มี feature importance สูงเป็นอันดับสองใน Random Forest)
+และผู้วิจัยไม่ได้รันการวิเคราะห์หลักโดยไม่มี PM<sub>10</sub>
+การตัดสินใจไม่ใช้ก๊าซเหล่านี้เกิดขึ้นหลังการ audit ฉบับร่างก่อนหน้า ซึ่งเคยใช้ test set ของตนในการทำ ablation</p>
+<figure>
+  <img src="figures/fig8_qc.png" alt="Monthly medians of co-pollutants">
+  <figcaption><b>รูปที่ {{ fig("qc") }}.</b> ค่ามัธยฐานรายเดือนของ series ดิบของสารมลพิษร่วม (log scale)
+  โดยแรเงา training set, validation set และ test set
+  การเปลี่ยนแบบขั้นบันไดของ CO และ SO<sub>2</sub> ในเดือนกุมภาพันธ์ 2024 และค่าคงที่ของ CO ในช่วงต้นปี 2025
+  เป็น artefact จากผู้ให้บริการข้อมูล</figcaption>
+</figure>
+
+<h2>3. วิธีการ</h2>
+<h3>3.1 โจทย์การพยากรณ์และ information set</h3>
+<p>ให้ <i>y<sub>t</sub></i> แทนค่า PM<sub>2.5</sub> ที่ชั่วโมง <i>t</i>
+การพยากรณ์สำหรับ horizon <i>h</i> จัดทำขึ้น ณ forecast origin <i>o</i> = <i>t</i> − <i>h</i>
+ใน <b>forecast setting</b> ซึ่งใช้กับผลหลักทั้งหมด feature ทุกตัวมี timestamp ณ ชั่วโมง <i>o</i> หรือก่อนหน้านั้น
+และมี calendar feature ของชั่วโมงเป้าหมายซึ่งทราบได้ล่วงหน้าเพิ่มเติม
+พิจารณา <i>h</i> ∈ {1, 6, 24} ชั่วโมง และสร้าง direct model หนึ่งโมเดลต่อหนึ่ง horizon
+เนื่องจากผู้ให้บริการข้อมูล interpolate บางส่วนของ series ย้อนหลังระหว่างจุดกริดทุก 3 ชั่วโมง (หัวข้อ 2.2)
+ค่าที่มี timestamp ณ origin ที่ไม่ตรงกับกริดจึงอาจขึ้นกับค่าของจุดกริดที่อยู่ถัดไป
+ดังนั้นจึงประเมินผลการพยากรณ์ทุกชุดบน subset ของ origin ที่ตรงกับกริดทุก 3 ชั่วโมงตามเวลา UTC ด้วย ซึ่งเป็นจุดที่ปัญหานี้เกิดขึ้นไม่ได้</p>
+<p>ฉบับร่างก่อนหน้าของการศึกษานี้ใช้ covariate อุตุนิยมวิทยาและสารมลพิษ ณ ชั่วโมงเป้าหมาย <i>t</i> เอง
+ผู้วิจัยคง <b>nowcast setting</b> นี้ไว้ (เฉพาะ <i>h</i> = 1) เพื่อใช้ในการวินิจฉัย
+setting นี้ไม่ได้สะท้อนการพยากรณ์ที่ใช้งานได้จริง เนื่องจาก ณ เวลา <i>o</i> ยังไม่มีการสังเกต covariate ของชั่วโมง <i>t</i>
+นอกจากนี้ ในทางกายภาพ PM<sub>10</sub> มี PM<sub>2.5</sub> เป็นส่วนประกอบอยู่แล้ว
+(Pearson correlation เท่ากับ {{ X.corr_pm25_pm10_qc|f(2) }} หลังการควบคุมคุณภาพข้อมูล) และใน
+{{ X.nowcast_revealing_share_test|pct }} ของชั่วโมงใน test set ({{ "{:,}".format(X.nowcast_revealing_n_test) }} จาก
+{{ "{:,}".format(B1.n_test) }} ชั่วโมง) ค่า PM<sub>10</sub> คือค่า PM<sub>2.5</sub> เองหรือ
+PM<sub>2.5</sub>/0.8 ดังนั้นใน nowcast setting ค่านี้จึงเปิดเผย target
+การเปรียบเทียบทั้งสอง setting ช่วยวัดว่า covariate ณ เวลาเดียวกับ target ทำให้ skill ดูสูงเกินจริงมากเพียงใด</p>
+
+<h3>3.2 Feature</h3>
+<p>ในการวิเคราะห์หลัก tabular model ทุกตัวได้รับ feature ชุดเดียวกันจำนวน {{ FEATURES|length }} ตัว ได้แก่
+(i) covariate เจ็ดตัว คือ อุณหภูมิ ความชื้นสัมพัทธ์ ความเร็วลม ความกดอากาศ ปริมาณเมฆปกคลุม ปริมาณฝน และ PM<sub>10</sub>
+ณ origin
+(ii) PM<sub>2.5</sub> ที่ <i>o</i>, <i>o</i>−1, <i>o</i>−2, <i>o</i>−5, <i>o</i>−11 และ <i>o</i>−23
+(iii) ค่าเฉลี่ยของ PM<sub>2.5</sub> ในช่วง 6 และ 24 ชั่วโมงล่าสุด และส่วนเบี่ยงเบนมาตรฐานของ PM<sub>2.5</sub> ในช่วง 6 ชั่วโมงล่าสุด
+โดยทุกช่วงสิ้นสุดที่ <i>o</i> และ
+(iv) sin/cos encoding ของชั่วโมงในวัน วันในสัปดาห์ และเดือน ของชั่วโมงเป้าหมาย
+sensitivity run เพิ่ม CO,
+NO<sub>2</sub>, O<sub>3</sub> และ SO<sub>2</sub> ณ origin (feature {{ FEATURES|length + 4 }} ตัว)
+เมื่อรวมก๊าซเหล่านี้และใช้ <i>h</i> = 1 feature ชุดนี้คือ feature set ของฉบับร่างก่อนหน้า
+ต่างกันเพียงตรงที่ covariate ทุกตัวใช้ lag หนึ่งชั่วโมง
+ส่วน LSTM ได้รับ sequence รายชั่วโมงดิบของ PM<sub>2.5</sub>, covariate และ calendar feature ทั้งหกตัว
+ในช่วง 24 ชั่วโมงที่สิ้นสุดที่ <i>o</i> แทน
+จะใช้แถวข้อมูลก็ต่อเมื่ออินพุตทั้งหมดของทุกโมเดลครบถ้วน
+ดังนั้นจึงประเมินทุกโมเดลบนชั่วโมงชุดเดียวกันทุกประการ
+perturbation test ในชุดโค้ด (<span class="mono">tests/test_core.py</span>)
+ตรวจสอบว่าการเปลี่ยนค่าสังเกตใด ๆ หลัง origin ไม่ทำให้ feature ใดของแถวนั้นเปลี่ยนแปลง</p>
+
+<h3>3.3 การแบ่งข้อมูลและ preprocessing</h3>
+<p>แบ่งข้อมูลตามลำดับเวลาของชั่วโมงเป้าหมายออกเป็น training set ({{ B1.train_start[:10] }} ถึง
+{{ N.split_bounds[0][:10] }} จำนวน {{ "{:,}".format(B1.n_train) }} ชั่วโมงที่ <i>h</i> = 1) validation set (ถึง
+{{ N.split_bounds[1][:10] }} จำนวน {{ "{:,}".format(B1.n_val) }} ชั่วโมง) และ test set ({{ B1.test_start[:10] }} ถึง
+{{ B1.test_end[:10] }} จำนวน {{ "{:,}".format(B1.n_test) }} ชั่วโมง)
+จุดแบ่งกำหนดตายตัวตามเวลาปฏิทินและใช้ร่วมกันทุก horizon
+test set ครอบคลุมครึ่งหลังของฤดูมลพิษ 2024/25 (ปลายเดือนธันวาคมถึงเมษายน)
+และช่วงเปลี่ยนผ่านเข้าสู่ฤดูอากาศสะอาด (พฤษภาคมและมิถุนายน)
+ทุกโมเดล train บน training set เท่านั้น และไม่ได้ retrain บน training data รวมกับ validation data
+validation set ใช้สำหรับการเลือก hyperparameter และ early stopping
+standardise feature และ target ด้วยค่าสถิติของ training set
+และอินพุตที่ standardise แล้วถูก clip ให้อยู่ในช่วงของ training data สำหรับทุกโมเดล
+clipping นี้เป็นมาตรการป้องกัน covariate shift
+ในการวิเคราะห์หลัก clipping เปลี่ยนแปลงเพียง {{ X.test_rows_outside_train_range|pct(2) }} ของแถวใน test set ของ tabular model และ
+{{ X.test_sequences_outside_train_range|pct(1) }} ของ input sequence ของ LSTM
+แต่มีผลใน sensitivity run ที่รวมก๊าซ ซึ่ง SO<sub>2</sub> มีค่าเกินค่าสูงสุดของ training set ใน
+{{ X.so2_test_hours_above_train_max }} ชั่วโมงใน test set (หัวข้อ 4.5)
+ผู้วิจัยรันแบบไม่ clip เฉพาะกับ feature set ของ sensitivity run ดังกล่าวเท่านั้น ไม่ได้รันกับ feature set หลัก
+และการแปลงอินพุตให้อยู่ในช่วง [1, 2] ของ EML-pos (หัวข้อ 3.5) มีการ clip อยู่แล้วโดยโครงสร้าง</p>
+<p><b>จุดที่ไม่ได้ทำตามแผนการประเมินที่กำหนดไว้ล่วงหน้า.</b>
+วิธีการประเมินไม่ได้กำหนดไว้ล่วงหน้าในทุกด้าน และผู้วิจัยรายงานไว้ ณ ที่นี้ว่า test set มีอิทธิพลต่อวิธีการในจุดใดบ้าง
+(i) input clipping ถูกเพิ่มเข้ามาหลังการทดลองนำร่องบน test set ซึ่ง EML-hybrid ที่ไม่ได้ clip เกิดการ diverge
+(ii) ในการรันครบทุกขั้นตอนครั้งแรก ต้นไม้ EML-pure ที่ snap แล้วได้มาจาก temperature annealing เพียงอย่างเดียว
+ซึ่งทำให้ต้นไม้ส่วนใหญ่ที่ระยะ 1 ชั่วโมงยุบตัวเป็นค่าคงที่ (หัวข้อ 3.5)
+จากนั้นผู้วิจัยจึงเพิ่มขั้น straight-through และรูปแบบ EML-pos แล้วประเมินโมเดลเหล่านี้ใหม่บน test set เดิม
+ส่วนผลการพยากรณ์ของ EML-pure แบบ soft ไม่เปลี่ยนแปลง
+(iii) หลังการทบทวนผลภายใน ผู้วิจัยเพิ่มโมเดลควบคุมสองตัว (หัวข้อ 3.4) การประเมินบน origin ที่ตรงกับกริด
+และการเปรียบเทียบแบบเจาะจงระหว่าง EML รูปแบบต่าง ๆ กับ ridge regression (หัวข้อ 3.6)
+ทั้งนี้ การทบทวนดังกล่าวได้เห็นผลการเปรียบเทียบ EML-hybrid กับ ridge บน test set มาแล้ว
+โมเดลอื่นทั้งหมดได้รับการประเมินเพียงครั้งเดียว และผลการรันทั้งหมด รวมถึงผลที่ถูกแทนที่แล้ว ได้จัดเก็บไว้พร้อมกับโค้ด</p>
+<p>เพื่อตรวจสอบ robustness ของผล ผู้วิจัยยังใช้ expanding-window evaluation ที่ <i>h</i> = 1 ด้วย
+โดยแบ่งชั่วโมงที่ใช้ได้ออกเป็นหกส่วนต่อเนื่องที่มีขนาดเท่ากัน fold <i>k</i> = 1…5 train บนส่วนที่ 1…<i>k</i>
+(โดย 15% สุดท้ายของข้อมูลส่วนนี้ใช้เป็น validation data สำหรับการเลือก hyperparameter ซึ่งทำซ้ำในทุก fold) และทดสอบบนส่วนที่ <i>k</i>+1
+scaler ถูก fit ใหม่ในแต่ละ fold
+สอง fold สุดท้ายซ้อนทับกับ validation set และ main test set ดังนั้นการประเมินนี้จึงไม่เป็นอิสระจากการเปรียบเทียบหลัก
+นอกจากนี้ การประเมินนี้ใช้ seed เพียงค่าเดียวต่อ fold และไม่มีการทดสอบทางสถิติราย fold ผู้วิจัยจึงถือว่าเป็นผลเชิงพรรณนา</p>
+
+<h3>3.4 Baseline และโมเดลเปรียบเทียบ</h3>
+<p><b>Naive baseline.</b> persistence ทำนาย <i>ŷ<sub>t</sub></i> = <i>y<sub>o</sub></i>
+ส่วน seasonal naive ทำนาย <i>y</i><sub><i>t</i>−24</sub> (เหมือนกับ persistence ที่ <i>h</i> = 24)
+persistence เป็น baseline ที่เหมาะสมโดยธรรมชาติสำหรับการพยากรณ์มลพิษรายชั่วโมง และใช้ในการคำนวณ skill score ที่อธิบายด้านล่าง</p>
+<p><b>Linear model.</b> ordinary least squares (OLS; ระบุเป็น "Linear" ในตาราง) และ ridge regression {{ cite('hoerl') }}
+โดยเลือก penalty ของ ridge บน validation set จาก 15 ค่าแบบ log-spaced ภายในช่วง [10<sup>−3</sup>, 10<sup>4</sup>]</p>
+<p><b>Tree ensemble.</b> Random Forest {{ cite('breiman') }} ใช้ต้นไม้ 300 ต้น, min leaf size 5 และ max-features ∈
+{0.33, 1.0}
+XGBoost {{ cite('xgb') }} ใช้ max depth ∈ {4, 6, 8} และ LightGBM {{ cite('lgbm') }} ใช้ num_leaves 15, 31 หรือ 63
+ไลบรารี boosting ทั้งสองใช้ learning rate 0.03, subsampling ของแถวและคอลัมน์ที่ 0.8 และจำนวนรอบสูงสุด 3,000 รอบ
+โดยใช้ early stopping เมื่อผลบน validation set ไม่ดีขึ้นติดต่อกัน 100 รอบ
+ผู้วิจัยเลือก config ที่ให้ validation RMSE ต่ำที่สุด</p>
+<p><b>Neural network.</b> ผู้วิจัยใช้ multilayer perceptron (MLP; 2 hidden layer ชั้นละ 64 ReLU units, dropout 0.1)
+และ 2-layer LSTM {{ cite('lstm') }} (64 units, dropout 0.2) ที่รับ input sequence 24 ชั่วโมง
+ทั้งสองโมเดล train ด้วย Adam
+{{ cite('adam') }} (learning rate 10<sup>−3</sup>, weight decay 10<sup>−5</sup>, batch size 512, gradient clipping ที่ norm 1)
+พร้อม early stopping ตาม validation MSE (patience 20 และ 15 epoch ตามลำดับ และสูงสุด 300 และ 150 epoch ตามลำดับ)
+ไม่ได้ tune architecture ของทั้งสองโมเดล</p>
+<p><b>โมเดลควบคุมสำหรับ hybrid design.</b>
+เพื่อแยกผลของ EML operator ออกจากผลของ training procedure และผลของการมี non-linear branch ใด ๆ
+ผู้วิจัย train โมเดลควบคุมสองตัวด้วย training loop เดียวกับของ EML ในหัวข้อ 3.5 ทุกประการ ได้แก่
+<b>Linear (Adam)</b> ซึ่งเป็นเฉพาะ linear branch ของ EML-hybrid และ <b>MLP-hybrid</b> ซึ่งแทนต้นไม้ EML ด้วย
+MLP 1 hidden layer แบบ tanh ขนาด 14 units จึงมีพารามิเตอร์ {{ M1["MLP-hybrid"].params|int }} ตัว
+เทียบกับพารามิเตอร์ที่มีผลจริง {{ EFF_PARAMS["EML-hybrid"] }} ตัวของ EML-hybrid และผสมกับ linear branch ด้วยวิธีเดียวกัน</p>
+
+<h3>3.5 ต้นไม้ EML</h3>
+<p><b>Operator.</b> Odrzywołek {{ cite('odrz') }} แสดงว่า binary operator</p>
+<div class="eq"><div class="body"><math display="block"><mrow><mi>eml</mi><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo><mo>=</mo><mi>exp</mi><mo>&#x2061;</mo><mo>(</mo><mi>x</mi><mo>)</mo><mo>−</mo><mi>ln</mi><mo>&#x2061;</mo><mi>y</mi></mrow></math></div><div class="no">(1)</div></div>
+<p>เมื่อใช้ร่วมกับค่าคงที่ 1 สามารถสร้าง elementary functions ของเครื่องคิดเลขวิทยาศาสตร์ได้ เช่น
+exp <i>x</i> = eml(<i>x</i>, 1) และ ln <i>x</i> = eml(1, eml(eml(1, <i>x</i>), 1))
+โดยมีเงื่อนไขว่าค่า intermediate อาจเป็นจำนวนเชิงซ้อนได้ และ ln 0 = −∞
+expression ทุกตัวในลักษณะนี้เป็น binary tree ที่ประกอบด้วยโหนดเหมือนกันทั้งหมด ตาม grammar S → 1 | <i>x</i> |
+eml(S, S) ด้วยเหตุนี้ full binary tree ที่มีความลึกคงที่ ซึ่งคำนวณด้วยเลขคณิตเชิงซ้อนตามงานต้นฉบับ
+จึงเป็น complete search space สำหรับ closed-form expression ที่มีขนาดไม่เกินขนาดนั้น</p>
+<p><b>ต้นไม้ที่ train ได้.</b> ตาม "master formula" ของงานต้นฉบับ ผู้วิจัยใช้ full binary tree ที่มีความลึก <i>D</i>
+(2<sup><i>D</i></sup> − 1 โหนด; <i>D</i> = 3 หากไม่ได้ระบุเป็นอย่างอื่น)
+อาร์กิวเมนต์ทั้งสองตัวของโหนด <i>i</i> แต่ละตัวเป็น convex combination ของค่าคงที่ 1,
+feature ที่ standardise แล้ว <i>d</i> = {{ FEATURES|length }} ตัว
+<i>z</i><sub>1</sub>…<i>z<sub>d</sub></i> และ (สำหรับ internal node) เอาต์พุต <i>f</i><sub>child</sub>
+ของ child node ที่สอดคล้องกัน (child ซ้ายเข้าสู่ <i>a</i> และ child ขวาเข้าสู่ <i>b</i>) ดังนี้</p>
+<div class="eq"><div class="body"><math display="block"><mrow>
+  <msub><mi>a</mi><mi>i</mi></msub><mo>=</mo><msub><mi>w</mi><mrow><mi>i</mi><mo>,</mo><mn>0</mn></mrow></msub>
+  <mo>+</mo><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>d</mi></munderover>
+  <msub><mi>w</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub><msub><mi>z</mi><mi>j</mi></msub>
+  <mo>+</mo><msub><mi>w</mi><mrow><mi>i</mi><mo>,</mo><mi>c</mi></mrow></msub><msub><mi>f</mi><mtext>child</mtext></msub>
+  <mo>,</mo><mspace width="1.2em"/>
+  <msub><mi mathvariant="bold">w</mi><mi>i</mi></msub><mo>=</mo><mi>softmax</mi><mo>(</mo>
+  <msub><mi mathvariant="bold">θ</mi><mi>i</mi></msub><mo>/</mo><mi>τ</mi><mo>)</mo></mrow></math></div><div class="no">(2)</div></div>
+<p>และในทำนองเดียวกันสำหรับ <i>b<sub>i</sub></i> ซึ่งมีค่า logit ของตนเอง leaf node ไม่มีพจน์ของ child node
+เอาต์พุตของต้นไม้ <i>T</i>(<b>z</b>) คือค่า eml ของ root node
+ผู้วิจัยเปรียบเทียบ read-out สองแบบ (รูปที่ {{ fig("eml") }}) ได้แก่ <b>EML-pure</b>
+<i>ŷ</i> = <i>s</i>·<i>T</i>(<b>z</b>) + <i>c</i> และ <b>EML-hybrid</b>
+ซึ่งทำซ้ำโมเดลของฉบับร่างก่อนหน้าโดยผสมต้นไม้เข้ากับ linear model
+<i>ŷ</i> = α(<i>s</i>·<i>T</i>(<b>z</b>) + <i>c</i>) + (1 − α)(<b>β</b><sup>⊤</sup><b>z</b>
++ β<sub>0</sub>) โดย α = σ(λ) เรียนรู้ร่วมกับพารามิเตอร์อื่น
+ต้นไม้ EML-pure ความลึก 3 มีพารามิเตอร์ที่มีผลจริง
+{{ 3 * 2 * (FEATURES|length + 2) + 4 * 2 * (FEATURES|length + 1) + 2 }} ตัว
+({{ M1["EML-pure"].params|int }} ตัว เมื่อรวม child logit ที่ถูก mask 8 ตัวของ leaf node)
+ส่วนต้นไม้ที่ snap แล้วมีเพียงพารามิเตอร์ read-out สองตัว</p>
+<p><b>การคำนวณในโดเมนจำนวนจริง.</b> งานต้นฉบับคำนวณต้นไม้ EML ด้วยเลขคณิตแบบ complex128
+ส่วนการศึกษานี้คำนวณด้วยเลขคณิตจำนวนจริงและ clamp อาร์กิวเมนต์ ดังนี้</p>
+<div class="eq"><div class="body"><math display="block"><mrow><msub><mi>eml</mi><mi>ℝ</mi></msub><mo>(</mo><mi>a</mi><mo>,</mo><mi>b</mi><mo>)</mo><mo>=</mo><mi>exp</mi><mo>&#x2061;</mo><mo>(</mo><mi>clip</mi><mo>(</mo><mi>a</mi><mo>,</mo><mo>−</mo><mn>15</mn><mo>,</mo><mn>15</mn><mo>)</mo><mo>)</mo><mo>−</mo><mi>ln</mi><mo>&#x2061;</mo><mo>(</mo><mi>clip</mi><mo>(</mo><mi>b</mi><mo>,</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup><mo>,</mo><msup><mn>10</mn><mn>6</mn></msup><mo>)</mo><mo>)</mo><mo>,</mo></mrow></math></div><div class="no">(3)</div></div>
+<p>และ clip เอาต์พุตของ root node ให้อยู่ในช่วง [−50, 50] ในหน่วยที่ standardise แล้ว
+วิธีนี้ทำให้ training มี numerical stability และตรงกับฉบับร่างก่อนหน้า แต่ทำให้ operator สูญเสีย completeness
+เนื่องจากค่า intermediate เชิงซ้อนและ ln 0 = −∞ ที่การสร้างแบบต้นฉบับต้องใช้ถูกแทนที่ด้วยค่าคงที่
+ใน training set {{ X.frac_nonpositive_std_train|pct }} ของค่า feature ที่ standardise แล้วทั้งหมดเป็นศูนย์หรือติดลบ
+อาร์กิวเมนต์ <i>b</i> ของ leaf node จึงมักต่ำกว่า 10<sup>−6</sup>
+ในกรณีนั้น ln <i>b</i> ถูกแทนที่ด้วยค่าคงที่ ln 10<sup>−6</sup> ≈ −13.8 (โหนดบวกค่า +13.8) และ gradient ไม่ไหลผ่าน
+ผู้วิจัยจึงเพิ่มรูปแบบที่สาม คือ <b>EML-pos</b> ซึ่งเป็น EML-pure ที่รับ feature ซึ่งผ่าน affine transform ให้อยู่ในช่วง
+[1, 2] โดยใช้ช่วงของ training data
+convex combination ทุกค่าที่ leaf node จึงอยู่ในช่วง [1, 2] และ ln ถูกคำนวณบนโดเมนตามธรรมชาติของฟังก์ชันที่ leaf node
+นอกจากนี้ ต้นไม้ความลึก 3 มีโหนด eml ได้มากที่สุดเจ็ดโหนด
+ซึ่งน้อยกว่าจำนวนที่รูปแบบ EML ที่สั้นที่สุดเท่าที่ทราบของ <i>x</i> + <i>y</i> และ <i>x</i>·<i>y</i>
+ต้องใช้ {{ cite('odrz') }}
+ต้นไม้ในงานนี้จึงเป็น subset ที่ตื้นและเป็นจำนวนจริงของ expression ที่ EML operator สร้างได้</p>
+<p><b>Training, ขั้น hardening และการ snap.</b> ค่า logit ถูก initialise จาก 𝒩(0, 0.1²) และ train ด้วย Adam (learning rate
+3·10<sup>−3</sup>, batch size 512, gradient clipping ที่ norm 1 และลด learning rate ลงครึ่งหนึ่งเมื่อผลไม่ดีขึ้นติดต่อกัน 8 epoch)
+พร้อม early stopping ตาม validation MSE (patience 25 และสูงสุด 800 epoch)
+งานต้นฉบับทำ hardening weight ที่ train แล้วให้เข้าใกล้ 0 หรือ 1 แล้วจึง clamp ให้เป็นค่า exact {{ cite('odrz') }}
+การศึกษานี้ใช้กระบวนการสามขั้นที่คล้ายคลึงกันสำหรับ EML-pure และ EML-pos
+โดยขั้น (ii) และการ refit read-out เป็นส่วนที่ผู้วิจัยพัฒนาขึ้นเอง
+และต่างจากงานต้นฉบับตรงที่ผู้วิจัยใช้ softmax แบบธรรมดาร่วมกับ temperature annealing
+โดยไม่มี penalty term เพิ่มเติมที่ผลัก weight ให้เข้าใกล้ 0 หรือ 1
+(i) ขั้น hardening ยาว 60 epoch anneal temperature <i>τ</i> ของ softmax แบบ geometric จาก 1 เหลือ 0.02 ขณะที่ยัง train ต่อไป
+(ii) ตามด้วยขั้น straight-through ยาวไม่เกิน 40 epoch
+โดยในขั้นนี้ forward pass ใช้ weight vector แบบ one-hot (argmax ของแต่ละ softmax) อยู่แล้ว
+ขณะที่ gradient ยังไหลผ่าน softmax และเลือกเก็บ epoch ที่ให้ validation MSE ต่ำที่สุด
+(iii) weight vector ทุกตัวถูก snap เป็นเวกเตอร์ one-hot ของตน
+และ refit <i>s</i> และ <i>c</i> ด้วย least squares บน training set
+{%- set tc = total_collapse() %} หากไม่มีขั้น (ii) temperature annealing เพียงอย่างเดียวทิ้งค่า logit ที่เกือบเท่ากันไว้
+ซึ่ง argmax ของค่าเหล่านี้ต่างจากส่วนผสมที่ train แล้ว
+ในการรันชุดแรก ปัญหานี้ทำให้ต้นไม้ที่ snap แล้ว {{ tc[0] }} จาก {{ tc[1] }} ต้นยุบตัวเป็นค่าคงที่
+eml(1, 1) = e โดยทุกต้นอยู่ที่ <i>h</i> = 1 (รวมทั้ง seed ทั้งห้าค่าของชุดผลหลักที่ระยะ 1 ชั่วโมง) และไม่พบเลยที่ระยะ 6 หรือ 24 ชั่วโมง
+ต้นไม้ที่ snap แล้วเป็น closed-form expression แบบ exact ของ clamped operator ตาม grammar S → 1 | <i>z<sub>j</sub></i> |
+eml(S, S) และประเมินแยกเป็นอีกโมเดลหนึ่ง (<b>EML-pure (snapped)</b>, <b>EML-pos (snapped)</b>)
+ablation ปรับเปลี่ยนความลึกของ EML-pure และ EML-hybrid (<i>D</i> = 2, 3, 4)</p>
+<figure>
+  <img src="figures/fig2_eml.svg" alt="EML tree schematic" style="width:100%">
+  <figcaption><b>รูปที่ {{ fig("eml") }}.</b> ต้นไม้ EML ที่ใช้ในการศึกษานี้
+  (a) full binary tree ที่ประกอบด้วยโหนด eml ที่เหมือนกันทั้งหมด
+  (b) อาร์กิวเมนต์ของแต่ละโหนดเป็นส่วนผสมถ่วงน้ำหนักด้วย softmax ของค่าคงที่ 1, feature ที่ standardise แล้ว
+  และ (สำหรับ internal node) เอาต์พุตของ child node
+  (c) read-out แบบ pure และ hybrid
+  (d) ขั้น hardening และการ snap เปลี่ยนต้นไม้ที่ train แล้วให้เป็น closed-form expression</figcaption>
+</figure>
+
+<h3>3.6 การประเมินผล</h3>
+<p>ผู้วิจัยรายงาน RMSE, MAE, <i>R</i><sup>2</sup>, mean bias
+และ MSE skill score เทียบกับ persistence คือ SS = 1 − MSE<sub>model</sub>/MSE<sub>persistence</sub>
+ซึ่งเป็น metric เชิงสัมพัทธ์ในแนวทางเดียวกับ scaled errors {{ cite('hyndman') }} (ค่าบวกหมายถึงดีกว่า persistence)
+stochastic model (Random Forest, boosting, MLP,
+LSTM, โมเดลควบคุม และต้นไม้ EML) train ด้วย seed ห้าค่า และรายงานค่าเฉลี่ย ± ส่วนเบี่ยงเบนมาตรฐานระหว่าง seed
+ความไม่แน่นอนที่เกิดจากความยาวจำกัดของ test set ประเมินเชิงปริมาณด้วยช่วงเปอร์เซ็นไทล์ 95% จาก circular block bootstrap
+{{ cite('politis') }} (2,000 รอบ บล็อกยาว 48 ชั่วโมง) ซึ่งใช้กับผลการพยากรณ์ของ seed 0</p>
+<p>ทดสอบ loss differential ระหว่างโมเดลแต่ละคู่ด้วยการทดสอบ Diebold–Mariano (DM) {{ cite('dm') }}
+ทั้งสำหรับ squared loss และ absolute loss
+ผู้วิจัยใช้ long-run variance แบบ Bartlett kernel (Newey–West) {{ cite('nw87') }} โดยกำหนด bandwidth คงที่เป็น
+max(<i>h</i> − 1, ⌊4(<i>n</i>/100)<sup>2/9</sup>⌋) ซึ่งคือ pilot lag ของกระบวนการ Newey–West
+{{ cite('nw94') }} และใช้การปรับแก้สำหรับตัวอย่างขนาดเล็กของ Harvey–Leybourne–Newbold
+โดยใช้การแจกแจง Student-<i>t</i> เป็นการแจกแจงอ้างอิง {{ cite('hln') }} ดังนี้</p>
+<div class="eq"><div class="body"><math display="block"><mrow>
+  <msub><mi>d</mi><mi>t</mi></msub><mo>=</mo><msubsup><mi>e</mi><mrow><mn>1</mn><mo>,</mo><mi>t</mi></mrow><mn>2</mn></msubsup><mo>−</mo><msubsup><mi>e</mi><mrow><mn>2</mn><mo>,</mo><mi>t</mi></mrow><mn>2</mn></msubsup><mo>,</mo><mspace width="1em"/>
+  <msup><mi>DM</mi><mo>*</mo></msup><mo>=</mo>
+  <msqrt><mfrac><mrow><mi>n</mi><mo>+</mo><mn>1</mn><mo>−</mo><mn>2</mn><mi>h</mi><mo>+</mo><mi>h</mi><mo>(</mo><mi>h</mi><mo>−</mo><mn>1</mn><mo>)</mo><mo>/</mo><mi>n</mi></mrow><mi>n</mi></mfrac></msqrt>
+  <mfrac><mover><mi>d</mi><mo>¯</mo></mover><msqrt><msub><mover><mi>σ</mi><mo>^</mo></mover><mrow><mi>LR</mi></mrow></msub><mo>/</mo><mi>n</mi></msqrt></mfrac>
+  <mo>∼</mo><msub><mi>t</mi><mrow><mi>n</mi><mo>−</mo><mn>1</mn></mrow></msub></mrow></math></div><div class="no">(4)</div></div>
+<p>ค่าสถิติที่เป็นบวกหมายความว่าโมเดลแรกมี loss มากกว่า
+ใช้กลุ่มการทดสอบสามประเภท และใช้การปรับแก้ค่า p แบบ Holm {{ cite('holm') }} ภายในแต่ละกลุ่ม
+โดยแยกกันสำหรับแต่ละ horizon และสำหรับกลุ่ม (a) และ (b) แยกกันสำหรับแต่ละ loss function ด้วย ได้แก่
+(a) การเปรียบเทียบรายคู่ทั้งหมด (เชิงสำรวจ)
+(b) การเปรียบเทียบทุกโมเดลกับ persistence บน subset ของ origin ที่ตรงกับกริด
+ซึ่งแถวที่อยู่ติดกันห่างกัน 3 ชั่วโมง และกำหนด bandwidth ของการทดสอบ DM ให้สอดคล้องกัน
+และ (c) กลุ่มการทดสอบ post hoc แบบเจาะจง ซึ่งเปรียบเทียบ EML แต่ละรูปแบบและโมเดลควบคุมแต่ละตัวกับ ridge regression
+(กำหนดขึ้นหลังการทบทวนครั้งแรก หัวข้อ 3.3)
+โดยเสริมด้วย paired circular block bootstrap interval ของผลต่าง RMSE (interval นี้ไม่ได้ปรับแก้สำหรับ multiple testing)
+การทดสอบ DM ใช้ผลการพยากรณ์ของ seed 0 และสำหรับคู่ที่สำคัญ ผู้วิจัยทำการทดสอบรายคู่ทั้งกลุ่มซ้ำสำหรับทุก seed
+การไม่ปฏิเสธสมมติฐานว่าความแม่นยำเท่ากันไม่ใช่หลักฐานว่าความแม่นยำเท่ากันจริง
+ผู้วิจัยจึงตีความความแตกต่างที่ไม่มีนัยสำคัญทางสถิติตามหลักการนี้</p>

@@ -1,0 +1,128 @@
+{
+ "setting": "forecast",
+ "horizon": 1,
+ "seeds": [
+  0,
+  1,
+  2,
+  3,
+  4
+ ],
+ "clip": true,
+ "covariates": "met_pm10",
+ "features": [
+  "Temperature",
+  "Relative Humidity",
+  "Wind Speed",
+  "Pressure",
+  "Clouds",
+  "Precipitation",
+  "PM10",
+  "pm25_o0",
+  "pm25_o1",
+  "pm25_o2",
+  "pm25_o5",
+  "pm25_o11",
+  "pm25_o23",
+  "pm25_mean6",
+  "pm25_mean24",
+  "pm25_std6",
+  "hour_sin",
+  "hour_cos",
+  "dow_sin",
+  "dow_cos",
+  "month_sin",
+  "month_cos"
+ ],
+ "blocks": {
+  "main": {
+   "n_train": 20859,
+   "n_val": 4470,
+   "n_test": 4470,
+   "test_start": "2024-12-25 11:00:00",
+   "test_end": "2025-06-30 23:00:00",
+   "train_start": "2022-01-14 00:00:00",
+   "models": {
+    "Linear (Adam)": {
+     "0": {
+      "epochs": 76,
+      "val_mse_soft": 0.16954739391803741,
+      "train_seconds": 13.799503564834595,
+      "params": 23,
+      "seconds_total": 17.309629678726196
+     },
+     "1": {
+      "epochs": 91,
+      "val_mse_soft": 0.16951316595077515,
+      "train_seconds": 13.223809480667114,
+      "params": 23,
+      "seconds_total": 13.227809190750122
+     },
+     "2": {
+      "epochs": 104,
+      "val_mse_soft": 0.16966985166072845,
+      "train_seconds": 15.586525917053223,
+      "params": 23,
+      "seconds_total": 15.588530540466309
+     },
+     "3": {
+      "epochs": 70,
+      "val_mse_soft": 0.16931864619255066,
+      "train_seconds": 11.072747230529785,
+      "params": 23,
+      "seconds_total": 11.07674765586853
+     },
+     "4": {
+      "epochs": 64,
+      "val_mse_soft": 0.1697821319103241,
+      "train_seconds": 10.410289287567139,
+      "params": 23,
+      "seconds_total": 10.413294076919556
+     }
+    },
+    "MLP-hybrid": {
+     "0": {
+      "epochs": 81,
+      "val_mse_soft": 0.1595146209001541,
+      "train_seconds": 15.167834997177124,
+      "blend_alpha": 0.5472915172576904,
+      "params": 361,
+      "seconds_total": 15.174312114715576
+     },
+     "1": {
+      "epochs": 78,
+      "val_mse_soft": 0.15915019810199738,
+      "train_seconds": 16.249841451644897,
+      "blend_alpha": 0.5347282886505127,
+      "params": 361,
+      "seconds_total": 16.253901958465576
+     },
+     "2": {
+      "epochs": 70,
+      "val_mse_soft": 0.15806643664836884,
+      "train_seconds": 14.440037250518799,
+      "blend_alpha": 0.5016294717788696,
+      "params": 361,
+      "seconds_total": 14.443845748901367
+     },
+     "3": {
+      "epochs": 87,
+      "val_mse_soft": 0.15996795892715454,
+      "train_seconds": 14.75248384475708,
+      "blend_alpha": 0.5304645895957947,
+      "params": 361,
+      "seconds_total": 14.756510019302368
+     },
+     "4": {
+      "epochs": 98,
+      "val_mse_soft": 0.1574678122997284,
+      "train_seconds": 18.939705848693848,
+      "blend_alpha": 0.5421356558799744,
+      "params": 361,
+      "seconds_total": 18.945219039916992
+     }
+    }
+   }
+  }
+ }
+}

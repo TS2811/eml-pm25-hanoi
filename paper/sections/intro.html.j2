@@ -1,0 +1,63 @@
+<h2>1. Introduction</h2>
+<p>Fine particulate matter (PM<sub>2.5</sub>) is the environmental risk factor with the largest attributable disease
+burden worldwide {{ cite('gbd') }}, and the World Health Organization lowered its annual guideline to
+5 µg m<sup>−3</sup> in 2021 {{ cite('who') }}. Hanoi regularly exceeds this level by an order of magnitude. Its winter
+pollution episodes coincide with nocturnal radiation inversions (October–December) and subsidence inversions
+(January–March) under the north-east monsoon, when low wind speeds limit dispersion {{ cite('hien') }}. Short-range forecasts of hourly PM<sub>2.5</sub> support public warnings and
+exposure-reduction measures, and they have been produced with chemical transport models, statistical models and,
+increasingly, machine learning {{ cite('zhang', 'bellinger', 'liao') }}. On tabular inputs, gradient-boosted trees
+remain hard to beat {{ cite('grinsztajn') }}, but their forecasts are difficult to inspect.</p>
+<p>Symbolic regression searches for closed-form expressions that fit data {{ cite('schmidt', 'feynman', 'dsr', 'srbench') }}.
+It promises models that a domain expert can read, check against physical intuition and transfer between sites.
+Gradient-based variants embed a fixed set of operators in a differentiable network and train it end to end
+{{ cite('eql', 'sahoo') }}, while evolutionary systems search over expression trees directly {{ cite('pysr') }}.
+For air quality, genetic programming and other symbolic-regression methods have been used to estimate or forecast particulate matter and related pollutants
+{{ cite('pires', 'yanghuang', 'lucena', 'bernacki', 'rovito') }}. Both
+families must choose a set of primitive operators, and an incomplete set cannot represent the target law.
+Odrzywołek {{ cite('odrz') }} recently showed that a single binary operator, eml(<i>x</i>, <i>y</i>) = exp(<i>x</i>) −
+ln <i>y</i>, together with the constant 1, generates the elementary functions of a scientific calculator, using complex
+intermediate values. A full binary tree of identical eml nodes with softmax-weighted inputs is therefore, when evaluated
+in complex arithmetic as in the original work, a complete, uniform and differentiable search space for closed-form
+expressions up to a given size. In the original work such trees recovered exact formulas from
+synthetic data at depth 2 reliably, at depths 3–4 in about a quarter of the runs, and rarely at depth 5. The same work
+noted that the architecture "can fit arbitrary data" {{ cite('odrz') }}. Follow-up work has shown that EML trees are
+universal approximators {{ cite('germany') }} and has catalogued variants of the EML operator {{ cite('odrz2') }}. It has also found
+that hardening and snapping often fail to recover the generating formula, depending on the tree architecture and on
+the basin in which the soft selectors settle {{ cite('gupta', 'bilar') }}. Evolutionary search with eml as the only operator found
+exp and ln but failed on most other targets {{ cite('kazakov') }}, and a benchmark of EML-based networks on static tabular
+data reported failures on small, noisy data sets {{ cite('emlbench') }}. These studies use synthetic formulas or static
+tabular data. To our knowledge, the behaviour of EML trees on noisy, non-stationary environmental time series has
+not been reported. Interpretable models are especially valuable for high-stakes public-health
+decisions {{ cite('rudin') }}.</p>
+<p>An earlier draft of the present study reported that a depth-3 EML tree blended with a linear model was
+statistically indistinguishable from XGBoost for hourly PM<sub>2.5</sub> in Hanoi. That evaluation had three common
+weaknesses. First, the predictors included pollutant and meteorological values of the target hour, among them
+PM<sub>10</sub>, which contains PM<sub>2.5</sub>; such contemporaneous information is unavailable when a forecast is
+issued, a typical form of leakage {{ cite('kaufman') }}. Second, it had no persistence reference, a single random seed,
+and a Diebold–Mariano test without small-sample or multiplicity corrections. Third, the EML tree was mixed with a
+linear model, so its own contribution was never isolated. Out-of-sample evaluation of forecasts requires a strict
+separation of the information available at the forecast origin {{ cite('tashman', 'bergmeir') }}.</p>
+<p>Benchmarks with a design close to ours have recently appeared. For Beijing, persistence, ridge regression and
+gradient-boosted trees were compared at horizons of 1, 6 and 24 h with Diebold–Mariano tests {{ cite('wuqu') }}, and a
+comparison of same-hour estimation with forecasting at the same horizons found that most of the same-hour accuracy
+came from recent PM<sub>2.5</sub> and same-hour PM<sub>10</sub> {{ cite('wangdu') }}. For daily PM<sub>10</sub>, rolling-origin
+evaluation reversed the ranking of XGBoost and SARIMA obtained with a single split, and XGBoost no longer
+consistently beat persistence at short and intermediate horizons {{ cite('garcia') }}. For the
+Hanoi data set used here, an independent benchmark of feature sets, horizons and models, without EML trees, is
+available as code and a draft manuscript {{ cite('vtee') }}. None of these studies evaluates EML trees.</p>
+<p>This paper re-examines the question with a design that controls information leakage as far as the data allow.
+Our contributions are:</p>
+<ol>
+  <li>A reproducible benchmark of hourly PM<sub>2.5</sub> forecasting in Hanoi (2022–2025) at horizons of 1, 6 and
+  24 h. It compares naive references, linear models, tree ensembles, a multilayer perceptron, an LSTM and EML trees,
+  with five seeds, block-bootstrap intervals, expanding-window evaluation and HLN-corrected Diebold–Mariano tests with
+  Holm adjustment, and a documented quality control of an undocumented public data set.</li>
+  <li>The first application, to our knowledge, of EML trees to an environmental forecasting problem. We separate the
+  pure tree from the linear blend, compare it with control models that replace the EML branch, vary its depth and input
+  domain, and harden and snap trained trees to extract closed-form forecast equations.</li>
+  <li>A quantification of how much contemporaneous covariates and the provider's temporal interpolation inflate
+  apparent skill, and of how sensitive exponential-composition models are to covariate values outside the training
+  range.</li>
+</ol>
+<p>Section 2 describes the data and Section 3 the methods. Section 4 presents the results, Section 5 discusses them
+and Section 6 concludes. Code, data-processing scripts and all forecasts are released with the paper.</p>

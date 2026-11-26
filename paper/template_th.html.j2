@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ต้นไม้ exp-minus-log (EML) ช่วยพยากรณ์ PM2.5 รายชั่วโมงได้หรือไม่? benchmark ที่ระวัง data leakage ในกรุงฮานอย</title>
+<link rel="stylesheet" href="style_th.css">
+</head>
+<body>
+<main>
+<h1 class="title">ต้นไม้ exp-minus-log (EML) ช่วยพยากรณ์ PM<sub>2.5</sub> รายชั่วโมงได้หรือไม่?
+benchmark ที่ระวัง data leakage ในกรุงฮานอย</h1>
+<div class="authors">ธนวัฒน์ ศรีโสภา (Thanawat Srisopa)</div>
+<div class="affil">บริษัท สยาม เอ็กซ์เพรส เดลิเวอรี่ จำกัด (SXD) 198/1 ถนนมณีนพรัตน์ ตำบลศรีภูมิ อำเภอเมืองเชียงใหม่
+จังหวัดเชียงใหม่ 50200 · ติดต่อ: thanawat.srisopa.2811@gmail.com</div>
+<div class="meta">ฉบับแปลภาษาไทยของ preprint ฉบับที่ 1 · {{ build_date }} · ต้นฉบับภาษาอังกฤษ: "Do
+exp-minus-log (EML) trees help forecast hourly PM2.5? A leakage-aware benchmark in Hanoi" · โค้ดและผลพยากรณ์:
+https://github.com/TS2811/eml-pm25-hanoi</div>
+
+{% include "sections_th/abstract.html.j2" %}
+{% include "sections_th/intro.html.j2" %}
+{% include "sections_th/methods.html.j2" %}
+{% include "sections_th/results.html.j2" %}
+{% include "sections_th/discussion.html.j2" %}
+
+<div class="backmatter">
+<h2>บทบาทของผู้เขียน</h2>
+<p>ผู้เขียนเป็นผู้ริเริ่มการศึกษาและตั้งคำถามวิจัยว่า EML operator ที่เพิ่งมีผู้เสนอจะใช้เป็นโมเดลพยากรณ์ที่ train ได้กับข้อมูลคุณภาพอากาศจริงได้หรือไม่
+ผู้เขียนเลือกชุดข้อมูล และออกแบบพร้อมเขียนโค้ดโมเดลและการทดลองชุดแรกด้วยตนเอง
+(ไฟล์ <span class="mono">eml_pm25.py</span>, <span class="mono">benchmark.py</span> และ
+<span class="mono">make_notebook.py</span> ใน repository) โมเดลที่เป็นหัวใจของการศึกษานี้และโครงหลักของ benchmark
+มาจากการออกแบบดังกล่าว ได้แก่ ต้นไม้ EML ความลึก 3 ที่ train ได้ซึ่งผสมอินพุตของแต่ละโหนดด้วย softmax
+real-valued operator พร้อม clamp (สมการ 3) การผสมต้นไม้กับ linear model การใช้ lag feature, rolling statistics
+และ calendar feature การแบ่งข้อมูลตามเวลา 70/15/15 การเปรียบเทียบกับ linear regression, ridge, random forest,
+XGBoost, LightGBM และ LSTM การทำ time-series cross-validation การทดสอบ Diebold–Mariano
+และ error metric RMSE, MAE และ <i>R</i><sup>2</sup> ผู้เขียนตัดสินใจปรับปรุงงานเพื่อเผยแพร่ทั้งภาษาอังกฤษและภาษาไทย ได้ตรวจทานโค้ด ผลลัพธ์
+และเนื้อความ และรับผิดชอบต่อเนื้อหาของบทความนี้ทั้งหมด</p>
+<h2>คำประกาศการใช้ generative AI และเทคโนโลยีที่ใช้ AI ช่วย</h2>
+<p>ในการปรับปรุงงาน ผู้เขียนใช้ Claude (Anthropic; โมเดล Claude Opus 5.5 ผ่าน Claude Code ในเดือนพฤศจิกายน 2026)
+เป็นผู้ช่วย Claude audit โค้ดฉบับแรกและพบ data leakage ที่อธิบายไว้ในหัวข้อ 3.1 artefact ของข้อมูลที่อธิบายไว้ในหัวข้อ 2.2
+และข้อผิดพลาดใน cross-validation และการทดสอบทางสถิติของฉบับแรก Claude เสนอการเปลี่ยนแปลงด้านวิธีการส่วนใหญ่ของฉบับปรับปรุงนี้
+(horizon กฎการควบคุมคุณภาพข้อมูล EML-pos input clipping การ snap
+และการออกแบบการประเมิน) และเขียนโค้ดใน <span class="mono">src/</span> และ <span class="mono">tests/</span> ได้แก่
+การควบคุมคุณภาพข้อมูล leakage-free feature ต้นไม้ EML แบบ vectorised พร้อมขั้น hardening และการ snap
+baseline persistence, seasonal naive, MLP และ sequence LSTM โมเดลควบคุม การทดสอบ Diebold–Mariano
+ฉบับแก้ไขพร้อมการปรับแก้ค่า p แบบ Holm bootstrap interval รูป และ unit test นอกจากนี้ Claude
+ยังเขียนสคริปต์วิเคราะห์ผลและสคริปต์สร้างบทความ รันการทดลอง และร่างเนื้อความของบทความ
+ไม่ได้ระบุเครื่องมือ AI เป็นผู้แต่ง</p>
+<h2>การเข้าถึงข้อมูล</h2>
+<p>ข้อมูลรายชั่วโมงมาจากชุดข้อมูลสาธารณะบน Kaggle ชื่อ <i>AQI in Hanoi 2022-2025</i> ของ D. D. Phung
+(https://www.kaggle.com/datasets/phungdinhdat/aqi-in-hanoi-2022-2025 Version 1 เผยแพร่ 31 กรกฎาคม 2025 ดาวน์โหลดเมื่อ
+8 พฤษภาคม 2026) ภายใต้ MIT license หน้าคำอธิบายชุดข้อมูลไม่ได้ระบุวิธีการได้มาของค่าต่าง ๆ กฎการควบคุมคุณภาพ
+ผลพยากรณ์ของทุกโมเดลบน test set และไฟล์ <span class="mono">outputs/analysis/numbers.json</span>
+ซึ่งใช้สร้างตารางและตัวเลขเกือบทั้งหมดในเนื้อความ (ข้อเท็จจริงเชิงพรรณนาบางส่วนของข้อมูลในหัวข้อ 2.2 มาจากไฟล์ดิบโดยตรง)
+เผยแพร่พร้อมกับโค้ด</p>
+<h2>การเข้าถึงโค้ด</h2>
+<p>โค้ดทั้งหมดอยู่ที่ https://github.com/TS2811/eml-pm25-hanoi สคริปต์
+<span class="mono">scripts/run_all.sh</span> รันการทดลองทั้งหมดซ้ำ คำสั่ง <span class="mono">python -m src.analyze</span>
+สร้างตารางและรูปทั้งหมดใหม่ และ <span class="mono">paper/make_paper.py</span> สร้างบทความนี้จากผลที่บันทึกไว้โดยตรง
+ซอฟต์แวร์ที่ใช้: Python 3.12, NumPy, pandas, SciPy, scikit-learn {{ cite('sklearn') }}, XGBoost, LightGBM, PyTorch
+{{ cite('pytorch') }} และ SymPy</p>
+<h2>ทุนสนับสนุน</h2>
+<p>งานวิจัยนี้ไม่ได้รับทุนสนับสนุนจากหน่วยงานใด</p>
+<h2>ผลประโยชน์ทับซ้อน</h2>
+<p>ผู้เขียนไม่มีผลประโยชน์ทับซ้อน งานวิจัยนี้ทำขึ้นโดยอิสระจากงานประจำของผู้เขียน</p>
+</div>
+
+<h2>เอกสารอ้างอิง</h2>
+<ol class="refs">
+{{ bibliography() }}
+</ol>
+</main>
+</body>
+</html>
