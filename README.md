@@ -1,8 +1,30 @@
 # EML trees for hourly PM2.5 forecasting in Hanoi
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24562772.svg)](https://doi.org/10.5281/zenodo.24562772)
+
 Code, data and manuscript for the preprint *Do exp-minus-log (EML) trees help forecast hourly PM2.5? A leakage-aware
 benchmark in Hanoi* (Thanawat Srisopa). English: `paper/paper.pdf`; Thai: `paper/paper_th.pdf`.
-Archived preprint: https://doi.org/10.5281/zenodo.24562772.
+
+The preprint is published on Zenodo: https://zenodo.org/records/24562772 (DOI
+[10.5281/zenodo.24562772](https://doi.org/10.5281/zenodo.24562772)).
+
+## How to cite
+
+Srisopa, T. (2026). *Do exp-minus-log (EML) trees help forecast hourly PM2.5? A leakage-aware benchmark in Hanoi*
+(Version v1) [Preprint]. Zenodo. https://doi.org/10.5281/zenodo.24562772
+
+```bibtex
+@misc{srisopa2026eml,
+  author    = {Srisopa, Thanawat},
+  title     = {Do exp-minus-log ({EML}) trees help forecast hourly {PM2.5}? A leakage-aware benchmark in Hanoi},
+  year      = {2026},
+  publisher = {Zenodo},
+  version   = {v1},
+  doi       = {10.5281/zenodo.24562772},
+  url       = {https://doi.org/10.5281/zenodo.24562772},
+  note      = {Preprint}
+}
+```
 
 The study tests the single binary operator `eml(x, y) = exp(x) - ln(y)` (Odrzywolek 2026, arXiv:2603.21852) as a
 trainable symbolic regression model for 1-, 6- and 24-hour-ahead PM2.5 forecasts. It compares EML trees with
