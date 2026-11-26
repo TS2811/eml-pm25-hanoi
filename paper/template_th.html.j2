@@ -13,7 +13,7 @@ benchmark ที่ระวัง data leakage ในกรุงฮานอ�
 <div class="affil">บริษัท สยาม เอ็กซ์เพรส เดลิเวอรี่ จำกัด (SXD) 198/1 ถนนมณีนพรัตน์ ตำบลศรีภูมิ อำเภอเมืองเชียงใหม่
 จังหวัดเชียงใหม่ 50200 · ติดต่อ: thanawat.srisopa.2811@gmail.com</div>
 <div class="meta">ฉบับแปลภาษาไทยของ preprint ฉบับที่ 1 · {{ build_date }} · ต้นฉบับภาษาอังกฤษ: "Do
-exp-minus-log (EML) trees help forecast hourly PM2.5? A leakage-aware benchmark in Hanoi" · โค้ดและผลพยากรณ์:
+exp-minus-log (EML) trees help forecast hourly PM2.5? A leakage-aware benchmark in Hanoi" · DOI ของต้นฉบับ: https://doi.org/10.5281/zenodo.24562772 · โค้ดและผลพยากรณ์:
 https://github.com/TS2811/eml-pm25-hanoi</div>
 
 {% include "sections_th/abstract.html.j2" %}
@@ -53,7 +53,8 @@ baseline persistence, seasonal naive, MLP และ sequence LSTM โมเด�
 ซึ่งใช้สร้างตารางและตัวเลขเกือบทั้งหมดในเนื้อความ (ข้อเท็จจริงเชิงพรรณนาบางส่วนของข้อมูลในหัวข้อ 2.2 มาจากไฟล์ดิบโดยตรง)
 เผยแพร่พร้อมกับโค้ด</p>
 <h2>การเข้าถึงโค้ด</h2>
-<p>โค้ดทั้งหมดอยู่ที่ https://github.com/TS2811/eml-pm25-hanoi สคริปต์
+<p>โค้ดทั้งหมดอยู่ที่ https://github.com/TS2811/eml-pm25-hanoi และ preprint นี้พร้อม snapshot ของโค้ดและผลพยากรณ์เก็บถาวรไว้ที่
+https://doi.org/10.5281/zenodo.24562772 สคริปต์
 <span class="mono">scripts/run_all.sh</span> รันการทดลองทั้งหมดซ้ำ คำสั่ง <span class="mono">python -m src.analyze</span>
 สร้างตารางและรูปทั้งหมดใหม่ และ <span class="mono">paper/make_paper.py</span> สร้างบทความนี้จากผลที่บันทึกไว้โดยตรง
 ซอฟต์แวร์ที่ใช้: Python 3.12, NumPy, pandas, SciPy, scikit-learn {{ cite('sklearn') }}, XGBoost, LightGBM, PyTorch

@@ -2,6 +2,7 @@
 
 Code, data and manuscript for the preprint *Do exp-minus-log (EML) trees help forecast hourly PM2.5? A leakage-aware
 benchmark in Hanoi* (Thanawat Srisopa). English: `paper/paper.pdf`; Thai: `paper/paper_th.pdf`.
+Archived preprint: https://doi.org/10.5281/zenodo.24562772.
 
 The study tests the single binary operator `eml(x, y) = exp(x) - ln(y)` (Odrzywolek 2026, arXiv:2603.21852) as a
 trainable symbolic regression model for 1-, 6- and 24-hour-ahead PM2.5 forecasts. It compares EML trees with

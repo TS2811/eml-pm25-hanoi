@@ -11,7 +11,7 @@
 <div class="authors">Thanawat Srisopa</div>
 <div class="affil">Siam Express Delivery Co., Ltd. (SXD), 198/1 Maneenoparat Road, Si Phum, Mueang Chiang Mai,
 Chiang Mai 50200, Thailand · Correspondence: thanawat.srisopa.2811@gmail.com</div>
-<div class="meta">Preprint, version 1 · {{ build_date }} · Code and forecasts: https://github.com/TS2811/eml-pm25-hanoi</div>
+<div class="meta">Preprint, version 1 · {{ build_date }} · DOI: https://doi.org/10.5281/zenodo.24562772 · Code and forecasts: https://github.com/TS2811/eml-pm25-hanoi</div>
 
 {% include "sections/abstract.html.j2" %}
 {% include "sections/intro.html.j2" %}
@@ -48,7 +48,8 @@ Claude also wrote the analysis and manuscript-generation scripts, ran the experi
 <span class="mono">outputs/analysis/numbers.json</span>, from which the tables and almost all numbers in the text are
 generated (a few descriptive data facts in Section 2.2 come directly from the raw files), are released with the code.</p>
 <h2>Code availability</h2>
-<p>All code is available at https://github.com/TS2811/eml-pm25-hanoi. The script
+<p>All code is available at https://github.com/TS2811/eml-pm25-hanoi, and this preprint with a snapshot of the code and
+forecasts is archived at https://doi.org/10.5281/zenodo.24562772. The script
 <span class="mono">scripts/run_all.sh</span> reruns every experiment, <span class="mono">python -m src.analyze</span>
 rebuilds all tables and figures, and <span class="mono">paper/make_paper.py</span> renders this manuscript directly from
 the stored results. Software: Python 3.12, NumPy, pandas, SciPy, scikit-learn {{ cite('sklearn') }}, XGBoost,
